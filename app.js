@@ -121,7 +121,8 @@ function mostrarListo() {
     const dl = el('dl'), fila = (t, d) => d && dl.append(el('dt', { textContent: t }), el('dd', { textContent: d }));
     fila('Lugar', privado.lugar || 'Leo lo va a completar. Vuelve a abrir este enlace.');
     fila('Cómo llegar', privado.llegar);
-    const van = [[mio.comen, 'comen y toman'], [mio.comenNo, 'comen, no toman'], [mio.toman, 'solo toman' + (mio.tarde ? ', después de las 00:00' : '')], [mio.ninos, 'niños']].filter((x) => x[0]).map((x) => x[0] + ' ' + x[1]);
+    const van = [[mio.comen, 'come y toma', 'comen y toman'], [mio.comenNo, 'come, no toma', 'comen, no toman'], [mio.toman, 'solo toma', 'solo toman'], [mio.ninos, 'niño', 'niños']]
+      .filter((x) => x[0]).map((x) => x[0] + ' ' + (x[0] === 1 ? x[1] : x[2]) + (mio.tarde && x[1] === 'solo toma' ? ' (después de las 00:00)' : ''));
     fila('Van', van.join('; '));
     fila('Llevas', [...mio.aportes, mio.otro].filter(Boolean).join(', '));
     p.push(dl);
@@ -171,7 +172,7 @@ async function abrir() {
     const r = await pedir(conocido ? { accion: 'mio' } : null);
     if (!r.ok || !r.estado) throw new Error(r.error);
     estado = r.estado; mio = r.mio || null; privado = r.privado || null;
-    $('fecha').textContent = estado.fecha; $('hora').textContent = $('hora2').textContent = estado.hora;
+    $('fecha').textContent = estado.fecha; $('hora').textContent = estado.hora; $('hora2').textContent = 'A las ' + estado.hora;
     $('hasta').textContent = 'Confirma hasta el ' + estado.hasta; $('hasta').hidden = !estado.hasta;
     $('cargando').hidden = true;
     if (mio) mostrarListo(); else if (!estado.abierto) $('cerrado').hidden = false; else mostrarForm();
