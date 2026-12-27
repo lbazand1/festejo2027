@@ -47,7 +47,7 @@ function pintarConteo() {
   $('conteo').textContent = (!n ? 'Todavía no confirma nadie. Puedes ser de los primeros.' : n === 1 ? 'Ya confirmó 1 persona.' : 'Ya confirmaron ' + n + ' personas.')
     + ' Equipo de logística: ' + deCuantos() + '.';
 }
-const COMPRAS = 'para ayudar con las compras de carbón, hielo y bebida.';
+const COMPRAS = 'para ayudar con las compras: carbón, hielo, bebida, pan y descartables.';
 
 /* Formulario */
 const salidas = {};
