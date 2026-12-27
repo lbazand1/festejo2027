@@ -99,6 +99,10 @@ $('sumar').onclick = () => {
 };
 function tarde() { return document.querySelector('input[name=tarde]:checked').value === 'si'; }
 function cuantoFalta(a) { return !a.quedan ? 'Ya está cubierto' : a.quedan === 1 ? 'Falta 1' : 'Faltan ' + a.quedan; }
+/* El carbón y el hielo tienen hora de llegada, para prender la parrilla a tiempo. */
+function horaDe(n) { return /^(Carbón|Hielo)$/.test(n) ? estado.equipo.horaCarbon || '' : ''; }
+const CONSEJO_HIELO = 'Cómpralo al final, después de lo demás, para que no se derrita.';
+function detalle(a) { const h = horaDe(a.nombre); return cuantoFalta(a) + (a.quedan && h ? '. Se lleva a las ' + h : '') + (a.quedan && a.nombre === 'Hielo' ? '. ' + CONSEJO_HIELO : ''); }
 function esEnsalada(n) { return /^Ensalada/.test(n); }
 /* Lo que cuesta plata lo lleva solo el equipo de logística, así las cuentas salen de pocas personas. */
 function gasta(a) { return a.grupo !== 'Para dar una mano'; }
@@ -158,7 +162,7 @@ function pintarGrupos(lista, conTitulo) {
       const libre = a.quedan > 0, c = el('input', { type: 'checkbox', value: a.nombre, checked: elegidos.has(a.nombre), disabled: !libre });
       c.dataset.libre = libre ? '1' : '';
       c.onchange = () => { c.checked ? elegidos.add(a.nombre) : elegidos.delete(a.nombre); tope(); };
-      caja.append(el('label', { className: 'op' }, c, el('span', {}, a.nombre, el('small', { textContent: cuantoFalta(a) }))));
+      caja.append(el('label', { className: 'op' }, c, el('span', {}, a.nombre, el('small', { textContent: detalle(a) }))));
     }
     if (conTitulo) total.push(el('p', { className: 'grupo', textContent: g }));
     total.push(caja);
@@ -256,7 +260,8 @@ function mostrarListo() {
     fila(con.length === 1 ? 'Tu amigo' : 'Tus amigos', con.map((a) => a.nombre + ' (' + COME.find((x) => x[0] === a.tipo)[1].toLowerCase() + (a.tarde ? ', después de las 00:00' : '') + ')').join('; '));
     if (mio.equipo) fila('Compras', (mio.equipo > 1 ? 'Van ' + mio.equipo + ', a' : 'A') + ' las ' + estado.equipo.hora + ': ' + compras() + '.');
     const llevas = mio.aportes.filter(gastaNombre), modo = mio.ayuda === 'casa' ? ' (la llevas lista a las ' + estado.hora + ')' : mio.ayuda ? ' (la preparas en Loreto ' + (estado.equipo.horaEnsalada ? 'a las ' + estado.equipo.horaEnsalada : 'antes de las ' + estado.hora) + ')' : '';
-    fila('Te encargas de', [...llevas.map((a) => a + (esEnsalada(a) ? modo : '')), mio.otro].filter(Boolean).join(', '));
+    fila('Te encargas de', [...llevas.map((a) => a + (esEnsalada(a) ? modo : horaDe(a) ? ' (lo llevas a las ' + horaDe(a) + ')' : '')), mio.otro].filter(Boolean).join(', '));
+    if (llevas.includes('Hielo')) fila('Para el hielo', CONSEJO_HIELO);
     fila('Das una mano', mio.aportes.filter((a) => !gastaNombre(a)).join(', '));
     p.push(dl);
     if (mio.equipo || llevas.length || mio.otro) p.push(el('p', { className: 'recuadro', textContent: $('tickets').textContent }));
