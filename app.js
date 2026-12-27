@@ -5,11 +5,10 @@ const plata = (n) => '$' + Number(n).toLocaleString('es-AR');
 const TIPOS = [
   ['comen', 'Comen y toman', ''],
   ['comenNo', 'Comen, no toman', ''],
-  ['toman', 'Solo toman', 'Van, pero no comen'],
-  ['ninos', 'Niños', '']
+  ['toman', 'Solo toman', 'No comen y pueden llegar después de las 00:00']
 ];
 let estado = null, mio = null, privado = null, clave = '';
-const cuenta = { comen: 1, comenNo: 0, toman: 0, ninos: 0 };
+const cuenta = { comen: 1, comenNo: 0, toman: 0 };
 let elegidos = new Set();
 const equipo = { si: false, n: 1, ayuda: 'compras', ensalada: '' };
 let amigos = [];
@@ -159,7 +158,7 @@ function actualizar() {
   const soloToman = cuenta.toman && !comen;
   $('notaAportes').textContent = soloToman ? 'Si solo toman, llevar algo es opcional.' : 'Elige hasta ' + estado.max + '. Lo que ya está cubierto aparece apagado.';
   const a = estado.adelanto, deAmigos = amigos.reduce((s, x) => s + adelantoDe(x), 0),
-    monto = comen * a.come + cuenta.toman * a.toma + cuenta.ninos * a.nino + deAmigos, p = [];
+    monto = comen * a.come + cuenta.toman * a.toma + deAmigos, p = [];
   if (monto) p.push(el('p', {}, el('strong', { textContent: 'Adelanto para las compras: ' + plata(monto) }), (deAmigos ? ', con el de ' + (amigos.length === 1 ? 'tu amigo' : 'tus amigos') : '') + '. ' + pronto() + ' Al confirmar te decimos dónde.'));
   if (cuenta.toman && !a.toma) p.push(el('p', { textContent: 'Quienes solo toman no adelantan.' }));
   if (comen && cuenta.toman + cuenta.comen) p.push(el('p', { textContent: 'Después del festejo, la comida se divide entre quienes comieron y las bebidas entre quienes tomaron.' + (monto ? ' El adelanto se descuenta.' : '') }));
@@ -196,7 +195,7 @@ $('form').onsubmit = async (e) => {
   e.preventDefault(); fallo('');
   const nombre = $('nombre').value.trim(), va = viene();
   if (nombre.length < 2) { fallo('Escribe tu nombre.'); $('nombre').focus(); return; }
-  if (va && cuenta.comen + cuenta.comenNo + cuenta.toman + cuenta.ninos < 1) { fallo('Indica cuántas personas van.'); return; }
+  if (va && cuenta.comen + cuenta.comenNo + cuenta.toman < 1) { fallo('Indica cuántas personas van.'); return; }
   const sinNombre = va && amigos.find((a) => a.nombre.trim().length < 2);
   if (sinNombre) { fallo('Escribe el nombre de tu amigo.'); $('amigo-' + sinNombre.k).focus(); return; }
   if (va && conEnsalada() && !equipo.ensalada) { fallo('Elige qué ensalada haces.'); return; }
@@ -254,7 +253,7 @@ function mostrarListo() {
     const dl = el('dl'), fila = (t, d) => d && dl.append(el('dt', { textContent: t }), el('dd', { textContent: d }));
     fila('Lugar', privado.lugar || 'Todavía falta completarlo. Vuelve a abrir este enlace más adelante.');
     fila('Cómo llegar', privado.llegar);
-    const van = [[mio.comen, 'come y toma', 'comen y toman'], [mio.comenNo, 'come, no toma', 'comen, no toman'], [mio.toman, 'solo toma', 'solo toman'], [mio.ninos, 'niño', 'niños']]
+    const van = [[mio.comen, 'come y toma', 'comen y toman'], [mio.comenNo, 'come, no toma', 'comen, no toman'], [mio.toman, 'solo toma', 'solo toman']]
       .filter((x) => x[0]).map((x) => x[0] + ' ' + (x[0] === 1 ? x[1] : x[2]) + (mio.tarde && x[1] === 'solo toma' ? ' (después de las 00:00)' : ''));
     fila('Van', van.join('; '));
     const con = mio.amigos || [];
