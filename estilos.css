@@ -40,6 +40,7 @@ textarea{min-height:76px;resize:vertical}
 .pasos output{width:42px;text-align:center;font-weight:800;font-size:21px;font-variant-numeric:tabular-nums}
 .grupo{font-weight:700;color:var(--oro);margin:20px 0 8px}
 .lista{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fila{display:grid;gap:8px}
 .recuadro{background:var(--fondo);border-radius:var(--r);padding:16px 18px;margin-top:36px}
 .recuadro p+p{margin-top:8px}
 .amigo{margin-top:0;margin-bottom:12px}

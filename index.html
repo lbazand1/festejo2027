@@ -14,7 +14,7 @@
 <meta property="og:image" content="https://lbazand1.github.io/fiesta2027/vista.png?v=5">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <link rel="icon" href="icono.png?v=5"><link rel="apple-touch-icon" href="icono.png?v=5">
-<link rel="stylesheet" href="estilos.css?v=10">
+<link rel="stylesheet" href="estilos.css?v=11">
 </head>
 <body>
 <main>
@@ -62,10 +62,19 @@
     </section>
     <fieldset id="equipo" hidden>
       <legend>¿Te sumas al equipo de logística?</legend>
+      <p class="nota">No es obligatorio. Pero si tienes experiencia en compras, en la parrilla o preparando ensaladas, te agradecemos mucho la ayuda.</p>
       <p class="nota" id="notaEquipo"></p>
       <div class="dos" id="opcionesEquipo">
         <label class="op"><input type="radio" name="equipo" value="si"><span>Me sumo</span></label>
         <label class="op"><input type="radio" name="equipo" value="no" checked><span>Esta vez no</span></label>
+      </div>
+      <div id="enQue" hidden>
+        <p class="grupo" id="tituloAyuda">¿En qué ayudas?</p>
+        <div class="fila" id="ayuda" role="radiogroup" aria-labelledby="tituloAyuda"></div>
+        <div id="cual" hidden>
+          <p class="grupo" id="tituloEnsalada">¿Cuál ensalada?</p>
+          <div class="lista" id="ensaladas" role="radiogroup" aria-labelledby="tituloEnsalada"></div>
+        </div>
       </div>
       <div id="cuantosEquipo"></div>
     </fieldset>
@@ -91,6 +100,6 @@
 <div class="listo" id="listo" tabindex="-1" hidden></div>
 <footer>Lo que escribes lo ve solo quien organiza. Los demás invitados ven cuántos son, no quiénes.</footer>
 </main>
-<script src="app.js?v=10" defer></script>
+<script src="app.js?v=11" defer></script>
 </body>
 </html>

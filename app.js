@@ -11,7 +11,7 @@ const TIPOS = [
 let estado = null, mio = null, privado = null, clave = '';
 const cuenta = { comen: 1, comenNo: 0, toman: 0, ninos: 0 };
 let elegidos = new Set();
-const equipo = { si: false, n: 1 };
+const equipo = { si: false, n: 1, ayuda: 'compras', ensalada: '' };
 let amigos = [];
 const COME = [['come', 'Come y toma'], ['comeNo', 'Come, no toma'], ['toma', 'Solo toma']];
 
@@ -45,7 +45,7 @@ function pintarConteo() {
   $('conteo').hidden = n == null;
   if (n == null) return;
   $('conteo').textContent = (!n ? 'Todavía no confirma nadie. Puedes ser de los primeros.' : n === 1 ? 'Ya confirmó 1 persona.' : 'Ya confirmaron ' + n + ' personas.')
-    + ' Equipo de logística: ' + deCuantos() + '.';
+    + ' Equipo de logística: ' + deCuantos() + (estado.equipo.ensaladas ? ' en las compras y ' + estado.equipo.ensaladas + ' con ensaladas.' : '.');
 }
 const COMPRAS = 'para ayudar con las compras: carbón, hielo, bebida, pan y descartables.';
 
@@ -96,23 +96,54 @@ $('sumar').onclick = () => {
   amigos.push(a); pintarAmigos(); actualizar(); $('amigo-' + a.k).focus();
 };
 function tarde() { return document.querySelector('input[name=tarde]:checked').value === 'si'; }
+function cuantoFalta(a) { return !a.quedan ? 'Ya está cubierto' : a.quedan === 1 ? 'Falta 1' : 'Faltan ' + a.quedan; }
+function esEnsalada(n) { return /^Ensalada/.test(n); }
+function ensaladas() { return estado.aportes.filter((a) => esEnsalada(a.nombre)); }
+function conEnsalada() { return equipo.si && equipo.ayuda !== 'compras' && !$('equipo').hidden; }
+/* La ensalada del equipo se elige arriba, así que sale de "¿Qué llevas?" para no pedirla dos veces. */
+function cambioEquipo() {
+  actualizarEquipo();
+  if (conEnsalada()) for (const n of [...elegidos]) if (esEnsalada(n)) { equipo.ensalada = equipo.ensalada || n; elegidos.delete(n); }
+  actualizarEquipo(); pintarAportes();
+}
 /* Pueden sumarse los adultos que llegan antes de la fiesta. */
 function actualizarEquipo() {
-  const e = estado.equipo, pueden = cuenta.comen + cuenta.comenNo + (tarde() ? 0 : cuenta.toman), lleno = !!e && e.quedan === 0;
+  const e = estado.equipo, pueden = cuenta.comen + cuenta.comenNo + (tarde() ? 0 : cuenta.toman), sinCompras = !!e && e.quedan === 0,
+    libres = ensaladas().filter((a) => a.quedan > 0), lleno = sinCompras && !libres.length;
   $('equipo').hidden = !e || !pueden;
   if (!e) return;
   const max = Math.min(pueden, 10, e.quedan == null ? 10 : e.quedan), s = salidas.equipo;
   equipo.n = Math.max(1, Math.min(equipo.n, max));
   if (lleno) equipo.si = false;
+  if (sinCompras && equipo.ayuda === 'compras') equipo.ayuda = 'casa';
+  if (!libres.length) equipo.ayuda = 'compras';
+  if (!libres.some((a) => a.nombre === equipo.ensalada)) equipo.ensalada = '';
   $('notaEquipo').textContent = lleno ? 'El equipo está completo por ahora (' + deCuantos() + '). Se abren lugares a medida que confirma más gente: puedes volver a este enlace y sumarte.'
-    : 'Si te sumas, te esperamos el ' + estado.fecha.toLowerCase() + ' a las ' + e.hora + ' ' + COMPRAS + ' Van ' + deCuantos() + '.';
+    : 'Puedes ayudar con las compras, el ' + estado.fecha.toLowerCase() + ' a las ' + e.hora + ', o encargarte de una ensalada. En las compras van ' + deCuantos() + '.';
   $('opcionesEquipo').hidden = lleno;
   document.querySelector('input[name=equipo][value=' + (equipo.si ? 'si' : 'no') + ']').checked = true;
-  s.fila.hidden = !equipo.si || pueden < 2;
+  $('enQue').hidden = !equipo.si;
+  const opcion = (v, titulo, nota, libre) => {
+    const r = el('input', { type: 'radio', name: 'ayuda', value: v, checked: equipo.ayuda === v, disabled: !libre });
+    r.onchange = () => { equipo.ayuda = v; cambioEquipo(); document.querySelector('input[name=ayuda][value=' + v + ']').focus(); };
+    return el('label', { className: 'op' }, r, el('span', {}, titulo, el('small', { textContent: nota })));
+  };
+  const cubiertas = 'Las ensaladas ya están cubiertas';
+  $('ayuda').replaceChildren(
+    opcion('compras', 'Las compras', (sinCompras ? 'Completo por ahora: van ' : 'A las ' + e.hora + '. Van ') + deCuantos(), !sinCompras),
+    opcion('casa', 'Una ensalada hecha en casa', libres.length ? 'La traes lista a las ' + estado.hora : cubiertas, libres.length),
+    opcion('loreto', 'Una ensalada preparada en Loreto', libres.length ? 'La preparas ahí, ' + (e.horaEnsalada ? 'a las ' + e.horaEnsalada : 'antes de las ' + estado.hora) : cubiertas, libres.length));
+  $('cual').hidden = !conEnsalada();
+  $('ensaladas').replaceChildren(...ensaladas().map((a) => {
+    const r = el('input', { type: 'radio', name: 'ensalada', value: a.nombre, checked: equipo.ensalada === a.nombre, disabled: !a.quedan });
+    r.onchange = () => { equipo.ensalada = a.nombre; };
+    return el('label', { className: 'op' }, r, el('span', {}, a.nombre, el('small', { textContent: cuantoFalta(a) })));
+  }));
+  s.fila.hidden = !equipo.si || equipo.ayuda !== 'compras' || pueden < 2;
   s.n.textContent = equipo.n; s.menos.disabled = equipo.n <= 1; s.mas.disabled = equipo.n >= max;
 }
-document.querySelectorAll('input[name=equipo]').forEach((r) => { r.onchange = () => { equipo.si = r.value === 'si'; actualizarEquipo(); }; });
-document.querySelectorAll('input[name=tarde]').forEach((r) => { r.onchange = actualizarEquipo; });
+document.querySelectorAll('input[name=equipo]').forEach((r) => { r.onchange = () => { equipo.si = r.value === 'si'; cambioEquipo(); }; });
+document.querySelectorAll('input[name=tarde]').forEach((r) => { r.onchange = cambioEquipo; });
 function actualizar() {
   const comen = cuenta.comen + cuenta.comenNo;
   for (const [k] of TIPOS) {
@@ -135,16 +166,16 @@ function actualizar() {
   $('plata').replaceChildren(...p); $('plata').hidden = !p.length;
 }
 function pintarAportes() {
-  const grupos = [...new Set(estado.aportes.map((a) => a.grupo))], total = [];
+  const visibles = estado.aportes.filter((a) => !conEnsalada() || !esEnsalada(a.nombre)), grupos = [...new Set(visibles.map((a) => a.grupo))], total = [];
   elegidos = new Set([...elegidos].filter((n) => estado.aportes.some((a) => a.nombre === n && a.quedan > 0)));
   for (const g of grupos) {
     const lista = el('div', { className: 'lista' }), t = el('p', { className: 'grupo', textContent: g });
     lista.setAttribute('role', 'group'); lista.setAttribute('aria-label', g);
-    for (const a of estado.aportes.filter((x) => x.grupo === g)) {
+    for (const a of visibles.filter((x) => x.grupo === g)) {
       const libre = a.quedan > 0, c = el('input', { type: 'checkbox', value: a.nombre, checked: elegidos.has(a.nombre), disabled: !libre });
       c.dataset.libre = libre ? '1' : '';
       c.onchange = () => { c.checked ? elegidos.add(a.nombre) : elegidos.delete(a.nombre); tope(); };
-      lista.append(el('label', { className: 'op' }, c, el('span', {}, a.nombre, el('small', { textContent: !libre ? 'Ya está cubierto' : a.quedan === 1 ? 'Falta 1' : 'Faltan ' + a.quedan }))));
+      lista.append(el('label', { className: 'op' }, c, el('span', {}, a.nombre, el('small', { textContent: cuantoFalta(a) }))));
     }
     total.push(t, lista);
   }
@@ -152,7 +183,7 @@ function pintarAportes() {
   tope();
 }
 function tope() {
-  for (const c of $('aportes').querySelectorAll('input')) c.disabled = !c.dataset.libre || (elegidos.size >= estado.max && !c.checked);
+  for (const c of $('aportes').querySelectorAll('input')) c.disabled = !c.dataset.libre || (elegidos.size + (conEnsalada() ? 1 : 0) >= estado.max && !c.checked);
 }
 function viene() { return document.querySelector('input[name=viene]:checked').value === 'si'; }
 document.querySelectorAll('input[name=viene]').forEach((r) => { r.onchange = () => { $('van').hidden = !viene(); $('notaNo').hidden = viene() || !amigos.length; $('enviar').textContent = viene() ? 'Confirmar' : 'Avisar que no puedo'; }; });
@@ -166,11 +197,12 @@ $('form').onsubmit = async (e) => {
   if (va && cuenta.comen + cuenta.comenNo + cuenta.toman + cuenta.ninos < 1) { fallo('Indica cuántas personas van.'); return; }
   const sinNombre = va && amigos.find((a) => a.nombre.trim().length < 2);
   if (sinNombre) { fallo('Escribe el nombre de tu amigo.'); $('amigo-' + sinNombre.k).focus(); return; }
+  if (va && conEnsalada() && !equipo.ensalada) { fallo('Elige qué ensalada haces.'); return; }
   const b = $('enviar'), antes = b.textContent;
   b.disabled = true; b.textContent = 'Guardando...';
   recordar();
   try {
-    const r = await pedir({ accion: 'anotar', clave, nombre, viene: va, ...cuenta, tarde: tarde(), equipo: equipo.si && !$('equipo').hidden ? equipo.n : 0, amigos: va ? amigos.map(({ k, nombre, tipo, tarde }) => ({ k, nombre: nombre.trim(), tipo, tarde: tipo === 'toma' && tarde })) : [], aportes: va ? [...elegidos] : [], otro: va ? $('otro').value : '', comentario: $('comentario').value });
+    const r = await pedir({ accion: 'anotar', clave, nombre, viene: va, ...cuenta, tarde: tarde(), equipo: equipo.si && !$('equipo').hidden && !conEnsalada() ? equipo.n : 0, ayuda: conEnsalada() ? equipo.ayuda : '', amigos: va ? amigos.map(({ k, nombre, tipo, tarde }) => ({ k, nombre: nombre.trim(), tipo, tarde: tipo === 'toma' && tarde })) : [], aportes: va ? [...elegidos, ...(conEnsalada() ? [equipo.ensalada] : [])] : [], otro: va ? $('otro').value : '', comentario: $('comentario').value });
     if (r.estado) { estado = r.estado; pintarConteo(); }
     if (!r.ok && !mio && !clave && estado && !estado.abierto) { mostrarCerrado(); return; }
     if (!r.ok) { pintarAportes(); actualizar(); fallo(r.error); return; }
@@ -225,7 +257,9 @@ function mostrarListo() {
     const con = mio.amigos || [];
     fila(con.length === 1 ? 'Tu amigo' : 'Tus amigos', con.map((a) => a.nombre + ' (' + COME.find((x) => x[0] === a.tipo)[1].toLowerCase() + (a.tarde ? ', después de las 00:00' : '') + ')').join('; '));
     if (mio.equipo) fila('Equipo de logística', (mio.equipo > 1 ? 'Van ' + mio.equipo + ', a' : 'A') + ' las ' + estado.equipo.hora + ', ' + COMPRAS);
-    fila('Llevas', [...mio.aportes, mio.otro].filter(Boolean).join(', '));
+    const suya = mio.ayuda ? mio.aportes.find(esEnsalada) : '';
+    if (suya) fila('Equipo de logística', suya + (mio.ayuda === 'casa' ? ', hecha en casa. La traes lista a las ' + estado.hora + '.' : ', preparada en Loreto ' + (estado.equipo.horaEnsalada ? 'a las ' + estado.equipo.horaEnsalada : 'antes de las ' + estado.hora) + '.'));
+    fila('Llevas', [...mio.aportes.filter((a) => a !== suya), mio.otro].filter(Boolean).join(', '));
     p.push(dl);
     const deben = [{ ...mio, titulo: 'Adelanto' }, ...con.map((a) => ({ ...a, titulo: 'Adelanto de ' + a.nombre, amigo: a.k }))].filter((x) => x.adelanto);
     if (deben.length) p.push(cajaAdelantos(deben));
@@ -244,10 +278,11 @@ function mostrarForm() {
     $('van').hidden = !mio.viene; $('enviar').textContent = mio.viene ? 'Guardar cambios' : 'Avisar que no puedo';
     if (mio.viene) for (const k in cuenta) cuenta[k] = mio[k];
     elegidos = new Set(mio.aportes);
-    equipo.si = mio.equipo > 0; equipo.n = mio.equipo || 1;
+    equipo.si = mio.equipo > 0 || !!mio.ayuda; equipo.n = mio.equipo || 1; equipo.ayuda = mio.ayuda || 'compras';
+    equipo.ensalada = mio.ayuda ? mio.aportes.find(esEnsalada) || '' : ''; elegidos.delete(equipo.ensalada);
     amigos = (mio.amigos || []).map(({ k, nombre, tipo, tarde }) => ({ k, nombre, tipo, tarde })); $('notaNo').hidden = mio.viene || !amigos.length;
   }
-  pintarCuentas(); pintarAmigos(); pintarAportes(); actualizar();
+  pintarCuentas(); pintarAmigos(); actualizar(); pintarAportes();
   $('listo').hidden = true; $('form').hidden = false;
 }
 
