@@ -1,4 +1,4 @@
-# Fiesta de año nuevo 2027
+# Festejo de año nuevo 2027
 
 Página para que los invitados confirmen y elijan qué llevan. Es estática y se publica con GitHub Pages.
 

@@ -108,7 +108,7 @@ function cambioEquipo() {
   if (conEnsalada()) for (const n of [...elegidos]) if (esEnsalada(n)) { equipo.ensalada = equipo.ensalada || n; elegidos.delete(n); }
   actualizarEquipo(); pintarAportes();
 }
-/* Pueden sumarse los adultos que llegan antes de la fiesta. */
+/* Pueden sumarse los adultos que llegan antes del festejo. */
 function actualizarEquipo() {
   const e = estado.equipo, pueden = cuenta.comen + cuenta.comenNo + (tarde() ? 0 : cuenta.toman), sinCompras = !!e && e.quedan === 0,
     libres = ensaladas().filter((a) => a.quedan > 0), lleno = sinCompras && !libres.length;
@@ -162,9 +162,9 @@ function actualizar() {
     monto = comen * a.come + cuenta.toman * a.toma + cuenta.ninos * a.nino + deAmigos, p = [];
   if (monto) p.push(el('p', {}, el('strong', { textContent: 'Adelanto para las compras: ' + plata(monto) }), (deAmigos ? ', con el de ' + (amigos.length === 1 ? 'tu amigo' : 'tus amigos') : '') + '. ' + pronto() + ' Al confirmar te decimos dónde.'));
   if (cuenta.toman && !a.toma) p.push(el('p', { textContent: 'Quienes solo toman no adelantan.' }));
-  if (comen && cuenta.toman + cuenta.comen) p.push(el('p', { textContent: 'Después de la fiesta, la comida se divide entre quienes comieron y las bebidas entre quienes tomaron.' + (monto ? ' El adelanto se descuenta.' : '') }));
-  else if (comen) p.push(el('p', { textContent: 'Después de la fiesta, la comida se divide entre quienes comieron.' + (monto ? ' El adelanto se descuenta.' : '') }));
-  else if (cuenta.toman) p.push(el('p', { textContent: 'Después de la fiesta, las bebidas se dividen entre todos los que tomaron.' }));
+  if (comen && cuenta.toman + cuenta.comen) p.push(el('p', { textContent: 'Después del festejo, la comida se divide entre quienes comieron y las bebidas entre quienes tomaron.' + (monto ? ' El adelanto se descuenta.' : '') }));
+  else if (comen) p.push(el('p', { textContent: 'Después del festejo, la comida se divide entre quienes comieron.' + (monto ? ' El adelanto se descuenta.' : '') }));
+  else if (cuenta.toman) p.push(el('p', { textContent: 'Después del festejo, las bebidas se dividen entre todos los que tomaron.' }));
   $('plata').replaceChildren(...p); $('plata').hidden = !p.length;
 }
 function pintarAportes() {
