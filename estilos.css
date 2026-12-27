@@ -44,6 +44,7 @@ textarea{min-height:76px;resize:vertical}
 .recuadro{background:var(--fondo);border-radius:var(--r);padding:16px 18px;margin-top:36px}
 .recuadro p+p{margin-top:8px}
 .recuadro .boton+p:not(.debe){margin-top:14px}
+.orden{margin-top:28px;font-weight:700}
 .amigo{margin-top:0;margin-bottom:12px}
 .amigo .op span{background:var(--noche)}
 .amigo .op input:checked+span{background:var(--crema)}

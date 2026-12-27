@@ -188,7 +188,7 @@ function tope() {
   for (const c of $('aportes').querySelectorAll('input')) c.disabled = !c.dataset.libre || (elegidos.size + (conEnsalada() ? 1 : 0) >= estado.max && !c.checked);
 }
 function viene() { return document.querySelector('input[name=viene]:checked').value === 'si'; }
-document.querySelectorAll('input[name=viene]').forEach((r) => { r.onchange = () => { $('van').hidden = !viene(); $('notaNo').hidden = viene() || !amigos.length; $('enviar').textContent = viene() ? 'Confirmar' : 'Avisar que no puedo'; }; });
+document.querySelectorAll('input[name=viene]').forEach((r) => { r.onchange = () => { $('van').hidden = $('orden').hidden = !viene(); $('notaNo').hidden = viene() || !amigos.length; $('enviar').textContent = viene() ? 'Confirmar' : 'Avisar que no puedo'; }; });
 
 function fallo(texto) { $('error').textContent = texto; $('error').hidden = !texto; if (texto) $('error').scrollIntoView({ block: 'center' }); }
 
@@ -266,6 +266,7 @@ function mostrarListo() {
     p.push(dl);
     const deben = [{ ...mio, titulo: 'Adelanto' }, ...con.map((a) => ({ ...a, titulo: 'Adelanto de ' + a.nombre, amigo: a.k }))].filter((x) => x.adelanto);
     if (deben.length) p.push(cajaAdelantos(deben));
+    p.push(el('p', { className: 'orden', textContent: $('orden').textContent }));
   }
   const otra = el('button', { type: 'button', className: 'boton b', textContent: 'Cambiar mi respuesta' });
   otra.onclick = () => { mostrarForm(); scrollTo(0, 0); };
@@ -278,7 +279,7 @@ function mostrarForm() {
     $('nombre').value = mio.nombre; $('otro').value = mio.otro; $('comentario').value = mio.comentario;
     document.querySelector('input[name=viene][value=' + (mio.viene ? 'si' : 'no') + ']').checked = true;
     document.querySelector('input[name=tarde][value=' + (mio.tarde ? 'si' : 'no') + ']').checked = true;
-    $('van').hidden = !mio.viene; $('enviar').textContent = mio.viene ? 'Guardar cambios' : 'Avisar que no puedo';
+    $('van').hidden = $('orden').hidden = !mio.viene; $('enviar').textContent = mio.viene ? 'Guardar cambios' : 'Avisar que no puedo';
     if (mio.viene) for (const k in cuenta) cuenta[k] = mio[k];
     elegidos = new Set(mio.aportes);
     equipo.si = mio.equipo > 0 || !!mio.ayuda; equipo.n = mio.equipo || 1; equipo.ayuda = mio.ayuda || 'compras';
