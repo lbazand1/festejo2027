@@ -6,11 +6,10 @@ const TIPOS = [
   ['comen', 'Comen y toman', ''],
   ['comenNo', 'Comen, no toman', ''],
   ['toman', 'Solo toman', 'Van, pero no comen'],
-  ['ninos', 'Niños', ''],
-  ['sinCarne', 'De los que comen, ¿cuántos no comen carne?', '']
+  ['ninos', 'Niños', '']
 ];
 let estado = null, mio = null, privado = null;
-const cuenta = { comen: 1, comenNo: 0, toman: 0, ninos: 0, sinCarne: 0 };
+const cuenta = { comen: 1, comenNo: 0, toman: 0, ninos: 0 };
 let elegidos = new Set();
 const equipo = { si: false, n: 1 };
 let amigos = [];
@@ -116,14 +115,12 @@ document.querySelectorAll('input[name=equipo]').forEach((r) => { r.onchange = ()
 document.querySelectorAll('input[name=tarde]').forEach((r) => { r.onchange = actualizarEquipo; });
 function actualizar() {
   const comen = cuenta.comen + cuenta.comenNo;
-  cuenta.sinCarne = Math.min(cuenta.sinCarne, comen);
   for (const [k] of TIPOS) {
     const s = salidas[k];
     s.n.textContent = cuenta[k];
     s.menos.disabled = cuenta[k] <= 0;
-    s.mas.disabled = cuenta[k] >= (k === 'sinCarne' ? comen : 10);
+    s.mas.disabled = cuenta[k] >= 10;
   }
-  salidas.sinCarne.fila.hidden = !comen;
   $('llegada').hidden = !cuenta.toman;
   actualizarEquipo();
   const soloToman = cuenta.toman && !comen;
