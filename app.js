@@ -10,7 +10,7 @@ const TIPOS = [
 let estado = null, mio = null, privado = null, clave = '';
 const cuenta = { comen: 1, comenNo: 0, toman: 0 };
 let elegidos = new Set();
-const equipo = { si: false, n: 1, ayuda: 'compras', ensalada: '' };
+const equipo = { si: false, compras: false, n: 1, donde: 'casa' };
 let amigos = [];
 const COME = [['come', 'Come y toma'], ['comeNo', 'Come, no toma'], ['toma', 'Solo toma']];
 
@@ -40,13 +40,13 @@ async function pedir(datos) {
 /* Cuántos van, sin nombres */
 function deCuantos() { const e = estado.equipo; return e.personas + (e.cupo == null ? '' : ' de ' + Math.max(e.cupo, e.personas)); }
 function pintarConteo() {
-  const n = estado.confirmados;
+  const n = estado.confirmados, t = estado.equipo.total;
   $('conteo').hidden = n == null;
   if (n == null) return;
   $('conteo').textContent = (!n ? 'Todavía no confirma nadie. Puedes ser de los primeros.' : n === 1 ? 'Ya confirmó 1 persona.' : 'Ya confirmaron ' + n + ' personas.')
-    + ' Equipo de logística: ' + deCuantos() + (estado.equipo.ensaladas ? ' en las compras y ' + estado.equipo.ensaladas + ' con ensaladas.' : '.');
+    + (!t ? ' En el equipo de logística todavía no hay nadie.' : ' En el equipo de logística ' + (t === 1 ? 'hay 1 persona.' : 'hay ' + t + ' personas.'));
 }
-const COMPRAS = 'para ayudar con las compras: carbón, hielo, bebida, pan y descartables.';
+const COMPRAS = 'carbón, hielo, agua, pan, descartables, bolsas de basura y lo que nadie haya tomado';
 
 /* Formulario */
 const salidas = {};
@@ -60,7 +60,7 @@ function contador(titulo, nota, cambiar) {
 }
 function pintarCuentas() {
   $('cuentas').replaceChildren(...TIPOS.map(([k, titulo, nota]) => (salidas[k] = contador(titulo, nota, (d) => { cuenta[k] += d; })).fila));
-  salidas.equipo = contador('¿Cuántos de ustedes se suman?', '', (d) => { equipo.n += d; });
+  salidas.equipo = contador('¿Cuántos de ustedes van a las compras?', '', (d) => { equipo.n += d; });
   $('cuantosEquipo').replaceChildren(salidas.equipo.fila);
 }
 /* Pide transferir temprano, sin bloquear la confirmación. Con la clave de excepción la fecha ya pasó. */
@@ -99,50 +99,34 @@ $('sumar').onclick = () => {
 function tarde() { return document.querySelector('input[name=tarde]:checked').value === 'si'; }
 function cuantoFalta(a) { return !a.quedan ? 'Ya está cubierto' : a.quedan === 1 ? 'Falta 1' : 'Faltan ' + a.quedan; }
 function esEnsalada(n) { return /^Ensalada/.test(n); }
-function ensaladas() { return estado.aportes.filter((a) => esEnsalada(a.nombre)); }
-function conEnsalada() { return equipo.si && equipo.ayuda !== 'compras' && !$('equipo').hidden; }
-/* La ensalada del equipo se elige arriba, así que sale de "¿Qué llevas?" para no pedirla dos veces. */
-function cambioEquipo() {
-  actualizarEquipo();
-  if (conEnsalada()) for (const n of [...elegidos]) if (esEnsalada(n)) { equipo.ensalada = equipo.ensalada || n; elegidos.delete(n); }
-  actualizarEquipo(); pintarAportes();
-}
-/* Pueden sumarse los adultos que llegan antes del festejo. */
+/* Lo que cuesta plata lo lleva solo el equipo de logística, así las cuentas salen de pocas personas. */
+function gasta(a) { return a.grupo !== 'Para dar una mano'; }
+function gastaNombre(n) { const a = estado.aportes.find((x) => x.nombre === n); return !a || gasta(a); }
+/* Adultos que están antes del festejo. Quien llega después de las 00:00 ve solo lo que sirve a esa hora. */
+function temprano() { return cuenta.comen + cuenta.comenNo + (tarde() ? 0 : cuenta.toman); }
+function sirve(a) { return temprano() > 0 || (gasta(a) ? a.grupo === 'Para tomar' && !/brindis/i.test(a.nombre) : !/mesas|carne|parlante/i.test(a.nombre)); }
+function visibles() { return estado.aportes.filter((a) => sirve(a) && (!gasta(a) || equipo.si)); }
+/* Este bloque entra y sale de la página, por eso se guarda. */
+const donde = $('donde'), notaCasa = $('casa'), notaLoreto = $('loreto');
+function activos() { return visibles().map((a) => a.nombre).filter((n) => elegidos.has(n)); }
 function actualizarEquipo() {
-  const e = estado.equipo, pueden = cuenta.comen + cuenta.comenNo + (tarde() ? 0 : cuenta.toman), sinCompras = !!e && e.quedan === 0,
-    libres = ensaladas().filter((a) => a.quedan > 0), lleno = sinCompras && !libres.length;
-  $('equipo').hidden = !e || !pueden;
-  if (!e) return;
-  const max = Math.min(pueden, 10, e.quedan == null ? 10 : e.quedan), s = salidas.equipo;
+  const e = estado.equipo, antes = temprano(), libre = antes > 0 && e.quedan !== 0, max = Math.min(antes, 10, e.quedan == null ? 10 : e.quedan), s = salidas.equipo, c = $('compras');
+  if (!libre) equipo.compras = false;
   equipo.n = Math.max(1, Math.min(equipo.n, max));
-  if (lleno) equipo.si = false;
-  if (sinCompras && equipo.ayuda === 'compras') equipo.ayuda = 'casa';
-  if (!libres.length) equipo.ayuda = 'compras';
-  if (!libres.some((a) => a.nombre === equipo.ensalada)) equipo.ensalada = '';
-  $('notaEquipo').textContent = lleno ? 'El equipo está completo por ahora (' + deCuantos() + '). Se abren lugares a medida que confirma más gente: puedes volver a este enlace y sumarte.'
-    : 'Puedes ayudar con las compras, el ' + estado.fecha.toLowerCase() + ' a las ' + e.hora + ', o encargarte de una ensalada. En las compras van ' + deCuantos() + '.';
-  $('opcionesEquipo').hidden = lleno;
   document.querySelector('input[name=equipo][value=' + (equipo.si ? 'si' : 'no') + ']').checked = true;
-  $('enQue').hidden = !equipo.si;
-  const opcion = (v, titulo, nota, libre) => {
-    const r = el('input', { type: 'radio', name: 'ayuda', value: v, checked: equipo.ayuda === v, disabled: !libre });
-    r.onchange = () => { equipo.ayuda = v; cambioEquipo(); document.querySelector('input[name=ayuda][value=' + v + ']').focus(); };
-    return el('label', { className: 'op' }, r, el('span', {}, titulo, el('small', { textContent: nota })));
-  };
-  const cubiertas = 'Las ensaladas ya están cubiertas';
-  $('ayuda').replaceChildren(
-    opcion('compras', 'Las compras', (sinCompras ? 'Completo por ahora: van ' : 'A las ' + e.hora + '. Van ') + deCuantos(), !sinCompras),
-    opcion('casa', 'Una ensalada hecha en casa', libres.length ? 'La traes lista a las ' + estado.hora : cubiertas, libres.length),
-    opcion('loreto', 'Una ensalada preparada en Loreto', libres.length ? 'La preparas ahí, ' + (e.horaEnsalada ? 'a las ' + e.horaEnsalada : 'antes de las ' + estado.hora) : cubiertas, libres.length));
-  $('cual').hidden = !conEnsalada();
-  $('ensaladas').replaceChildren(...ensaladas().map((a) => {
-    const r = el('input', { type: 'radio', name: 'ensalada', value: a.nombre, checked: equipo.ensalada === a.nombre, disabled: !a.quedan });
-    r.onchange = () => { equipo.ensalada = a.nombre; };
-    return el('label', { className: 'op' }, r, el('span', {}, a.nombre, el('small', { textContent: cuantoFalta(a) })));
-  }));
-  s.fila.hidden = !equipo.si || equipo.ayuda !== 'compras' || pueden < 2;
+  $('encargo').hidden = !equipo.si;
+  $('opCompras').hidden = !antes;
+  c.checked = equipo.compras; c.disabled = !libre;
+  $('notaCompras').textContent = libre ? 'El ' + estado.fecha.toLowerCase() + ' a las ' + e.hora + ': ' + COMPRAS + '. Van ' + deCuantos() + '.' : 'Completo por ahora: van ' + deCuantos() + '. Se abren lugares a medida que confirma más gente.';
+  notaCasa.textContent = 'La llevas lista a las ' + estado.hora;
+  notaLoreto.textContent = 'La preparas ahí ' + (e.horaEnsalada ? 'a las ' + e.horaEnsalada : 'antes de las ' + estado.hora);
+  donde.querySelector('input[value=' + equipo.donde + ']').checked = true;
+  s.fila.hidden = !equipo.compras || antes < 2;
   s.n.textContent = equipo.n; s.menos.disabled = equipo.n <= 1; s.mas.disabled = equipo.n >= max;
 }
+function cambioEquipo() { actualizarEquipo(); pintarAportes(); }
+$('compras').onchange = () => { equipo.compras = $('compras').checked; actualizarEquipo(); };
+document.querySelectorAll('input[name=donde]').forEach((r) => { r.onchange = () => { equipo.donde = r.value; }; });
 document.querySelectorAll('input[name=equipo]').forEach((r) => { r.onchange = () => { equipo.si = r.value === 'si'; cambioEquipo(); }; });
 document.querySelectorAll('input[name=tarde]').forEach((r) => { r.onchange = cambioEquipo; });
 function actualizar() {
@@ -154,9 +138,7 @@ function actualizar() {
     s.mas.disabled = cuenta[k] >= 10;
   }
   $('llegada').hidden = !cuenta.toman;
-  actualizarEquipo();
-  const soloToman = cuenta.toman && !comen;
-  $('notaAportes').textContent = soloToman ? 'Si solo toman, llevar algo es opcional.' : 'Elige hasta ' + estado.max + '. Lo que ya está cubierto aparece apagado.';
+  cambioEquipo();
   const a = estado.adelanto, deAmigos = amigos.reduce((s, x) => s + adelantoDe(x), 0),
     monto = comen * a.come + cuenta.toman * a.toma + deAmigos, p = [];
   if (monto) p.push(el('p', {}, el('strong', { textContent: 'Adelanto para las compras: ' + plata(monto) }), (deAmigos ? ', con el de ' + (amigos.length === 1 ? 'tu amigo' : 'tus amigos') : '') + '. ' + pronto() + ' Al confirmar te decimos dónde.'));
@@ -166,25 +148,37 @@ function actualizar() {
   else if (cuenta.toman) p.push(el('p', { textContent: 'Después del festejo, las bebidas se dividen entre todos los que tomaron.' }));
   $('plata').replaceChildren(...p); $('plata').hidden = !p.length;
 }
-function pintarAportes() {
-  const visibles = estado.aportes.filter((a) => !conEnsalada() || !esEnsalada(a.nombre)), grupos = [...new Set(visibles.map((a) => a.grupo))], total = [];
-  elegidos = new Set([...elegidos].filter((n) => estado.aportes.some((a) => a.nombre === n && a.quedan > 0)));
-  for (const g of grupos) {
-    const lista = el('div', { className: 'lista' }), t = el('p', { className: 'grupo', textContent: g });
-    lista.setAttribute('role', 'group'); lista.setAttribute('aria-label', g);
-    for (const a of visibles.filter((x) => x.grupo === g)) {
+function pintarGrupos(lista, conTitulo) {
+  const total = [];
+  for (const g of new Set(lista.map((a) => a.grupo))) {
+    const caja = el('div', { className: 'lista' }), suyos = lista.filter((x) => x.grupo === g);
+    caja.setAttribute('role', 'group'); caja.setAttribute('aria-label', g);
+    for (const a of suyos) {
       const libre = a.quedan > 0, c = el('input', { type: 'checkbox', value: a.nombre, checked: elegidos.has(a.nombre), disabled: !libre });
       c.dataset.libre = libre ? '1' : '';
       c.onchange = () => { c.checked ? elegidos.add(a.nombre) : elegidos.delete(a.nombre); tope(); };
-      lista.append(el('label', { className: 'op' }, c, el('span', {}, a.nombre, el('small', { textContent: cuantoFalta(a) }))));
+      caja.append(el('label', { className: 'op' }, c, el('span', {}, a.nombre, el('small', { textContent: cuantoFalta(a) }))));
     }
-    total.push(t, lista);
+    if (conTitulo) total.push(el('p', { className: 'grupo', textContent: g }));
+    total.push(caja);
+    if (suyos.some((a) => esEnsalada(a.nombre))) total.push(donde);
   }
-  $('aportes').replaceChildren(...total);
+  return total;
+}
+function pintarAportes() {
+  elegidos = new Set([...elegidos].filter((n) => estado.aportes.some((a) => a.nombre === n && a.quedan > 0)));
+  const v = visibles(), ayudas = v.filter((a) => !gasta(a));
+  $('encargos').replaceChildren(...pintarGrupos(v.filter(gasta), true));
+  $('aportes').replaceChildren(...pintarGrupos(ayudas, false));
+  $('ayudas').hidden = !ayudas.length;
+  $('notaAportes').textContent = 'Es opcional y no te hace gastar. ' + (equipo.si ? 'Puedes elegir hasta ' + estado.max + ' cosas en total, contando las del equipo.' : 'Elige hasta ' + estado.max + '.');
+  $('notaEncargo').textContent = 'Puedes ir a las compras, elegir hasta ' + estado.max + ' cosas de la lista, o las dos.';
   tope();
 }
 function tope() {
-  for (const c of $('aportes').querySelectorAll('input')) c.disabled = !c.dataset.libre || (elegidos.size + (conEnsalada() ? 1 : 0) >= estado.max && !c.checked);
+  const hay = activos();
+  for (const c of document.querySelectorAll('#encargos input[type=checkbox], #aportes input')) c.disabled = !c.dataset.libre || (hay.length >= estado.max && !c.checked);
+  donde.hidden = !hay.some(esEnsalada);
 }
 function viene() { return document.querySelector('input[name=viene]:checked').value === 'si'; }
 document.querySelectorAll('input[name=viene]').forEach((r) => { r.onchange = () => { $('van').hidden = $('orden').hidden = !viene(); $('notaNo').hidden = viene() || !amigos.length; $('enviar').textContent = viene() ? 'Confirmar' : 'Avisar que no puedo'; }; });
@@ -198,15 +192,16 @@ $('form').onsubmit = async (e) => {
   if (va && cuenta.comen + cuenta.comenNo + cuenta.toman < 1) { fallo('Indica cuántas personas van.'); return; }
   const sinNombre = va && amigos.find((a) => a.nombre.trim().length < 2);
   if (sinNombre) { fallo('Escribe el nombre de tu amigo.'); $('amigo-' + sinNombre.k).focus(); return; }
-  if (va && conEnsalada() && !equipo.ensalada) { fallo('Elige qué ensalada haces.'); return; }
+  const mias = va ? activos() : [], enEquipo = va && equipo.si, otro = enEquipo ? $('otro').value.trim() : '';
+  if (enEquipo && !equipo.compras && !otro && !mias.some(gastaNombre)) { fallo('Elige de qué te encargas en el equipo, o marca "Esta vez no".'); return; }
   const b = $('enviar'), antes = b.textContent;
   b.disabled = true; b.textContent = 'Guardando...';
   recordar();
   try {
-    const r = await pedir({ accion: 'anotar', clave, nombre, viene: va, ...cuenta, tarde: tarde(), equipo: equipo.si && !$('equipo').hidden && !conEnsalada() ? equipo.n : 0, ayuda: conEnsalada() ? equipo.ayuda : '', amigos: va ? amigos.map(({ k, nombre, tipo, tarde }) => ({ k, nombre: nombre.trim(), tipo, tarde: tipo === 'toma' && tarde })) : [], aportes: va ? [...elegidos, ...(conEnsalada() ? [equipo.ensalada] : [])] : [], otro: va ? $('otro').value : '', comentario: $('comentario').value });
+    const r = await pedir({ accion: 'anotar', clave, nombre, viene: va, ...cuenta, tarde: tarde(), equipo: enEquipo && equipo.compras ? equipo.n : 0, ayuda: mias.some(esEnsalada) ? equipo.donde : '', amigos: va ? amigos.map(({ k, nombre, tipo, tarde }) => ({ k, nombre: nombre.trim(), tipo, tarde: tipo === 'toma' && tarde })) : [], aportes: mias, otro, comentario: $('comentario').value });
     if (r.estado) { estado = r.estado; pintarConteo(); }
     if (!r.ok && !mio && !clave && estado && !estado.abierto) { mostrarCerrado(); return; }
-    if (!r.ok) { pintarAportes(); actualizar(); fallo(r.error); return; }
+    if (!r.ok) { actualizar(); fallo(r.error); return; }
     mio = r.mio; privado = r.privado || null; mostrarListo();
   } catch (x) { fallo('No hubo respuesta. Revisa tu conexión y toca Confirmar de nuevo; no te anotas dos veces.'); }
   finally { b.disabled = false; b.textContent = antes; }
@@ -258,11 +253,12 @@ function mostrarListo() {
     fila('Van', van.join('; '));
     const con = mio.amigos || [];
     fila(con.length === 1 ? 'Tu amigo' : 'Tus amigos', con.map((a) => a.nombre + ' (' + COME.find((x) => x[0] === a.tipo)[1].toLowerCase() + (a.tarde ? ', después de las 00:00' : '') + ')').join('; '));
-    if (mio.equipo) fila('Equipo de logística', (mio.equipo > 1 ? 'Van ' + mio.equipo + ', a' : 'A') + ' las ' + estado.equipo.hora + ', ' + COMPRAS);
-    const suya = mio.ayuda ? mio.aportes.find(esEnsalada) : '';
-    if (suya) fila('Equipo de logística', suya + (mio.ayuda === 'casa' ? ', hecha en casa. La traes lista a las ' + estado.hora + '.' : ', preparada en Loreto ' + (estado.equipo.horaEnsalada ? 'a las ' + estado.equipo.horaEnsalada : 'antes de las ' + estado.hora) + '.'));
-    fila('Llevas', [...mio.aportes.filter((a) => a !== suya), mio.otro].filter(Boolean).join(', '));
+    if (mio.equipo) fila('Compras', (mio.equipo > 1 ? 'Van ' + mio.equipo + ', a' : 'A') + ' las ' + estado.equipo.hora + ': ' + COMPRAS + '.');
+    const llevas = mio.aportes.filter(gastaNombre), modo = mio.ayuda === 'casa' ? ' (la llevas lista a las ' + estado.hora + ')' : mio.ayuda ? ' (la preparas en Loreto ' + (estado.equipo.horaEnsalada ? 'a las ' + estado.equipo.horaEnsalada : 'antes de las ' + estado.hora) + ')' : '';
+    fila('Te encargas de', [...llevas.map((a) => a + (esEnsalada(a) ? modo : '')), mio.otro].filter(Boolean).join(', '));
+    fila('Das una mano', mio.aportes.filter((a) => !gastaNombre(a)).join(', '));
     p.push(dl);
+    if (mio.equipo || llevas.length || mio.otro) p.push(el('p', { className: 'recuadro', textContent: $('tickets').textContent }));
     const deben = [{ ...mio, titulo: 'Adelanto' }, ...con.map((a) => ({ ...a, titulo: 'Adelanto de ' + a.nombre, amigo: a.k }))].filter((x) => x.adelanto);
     if (deben.length) p.push(cajaAdelantos(deben));
     p.push(el('p', { className: 'orden', textContent: $('orden').textContent }));
@@ -281,11 +277,10 @@ function mostrarForm() {
     $('van').hidden = $('orden').hidden = !mio.viene; $('enviar').textContent = mio.viene ? 'Guardar cambios' : 'Avisar que no puedo';
     if (mio.viene) for (const k in cuenta) cuenta[k] = mio[k];
     elegidos = new Set(mio.aportes);
-    equipo.si = mio.equipo > 0 || !!mio.ayuda; equipo.n = mio.equipo || 1; equipo.ayuda = mio.ayuda || 'compras';
-    equipo.ensalada = mio.ayuda ? mio.aportes.find(esEnsalada) || '' : ''; elegidos.delete(equipo.ensalada);
+    equipo.si = mio.equipo > 0 || !!mio.otro || mio.aportes.some(gastaNombre); equipo.compras = mio.equipo > 0; equipo.n = mio.equipo || 1; equipo.donde = mio.ayuda || 'casa';
     amigos = (mio.amigos || []).map(({ k, nombre, tipo, tarde }) => ({ k, nombre, tipo, tarde })); $('notaNo').hidden = mio.viene || !amigos.length;
   }
-  pintarCuentas(); pintarAmigos(); actualizar(); pintarAportes();
+  pintarCuentas(); pintarAmigos(); actualizar();
   $('listo').hidden = true; $('form').hidden = false;
 }
 
