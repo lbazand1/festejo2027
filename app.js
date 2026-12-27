@@ -8,7 +8,7 @@ const TIPOS = [
   ['toman', 'Solo toman', 'Van, pero no comen'],
   ['ninos', 'Niños', '']
 ];
-let estado = null, mio = null, privado = null;
+let estado = null, mio = null, privado = null, clave = '';
 const cuenta = { comen: 1, comenNo: 0, toman: 0, ninos: 0 };
 let elegidos = new Set();
 const equipo = { si: false, n: 1 };
@@ -89,7 +89,7 @@ function pintarAmigos() {
       opciones('tres', 'come-' + a.k, COME, a.tipo, (v) => { a.tipo = v; texto(); actualizar(); }), llega, paga, quitar);
   }));
   $('sumar').textContent = amigos.length ? 'Sumar a otro amigo' : 'Sumar a un amigo que no está en el grupo';
-  $('sumar').hidden = amigos.length >= estado.maxAmigos;
+  $('sumar').hidden = amigos.length >= estado.maxAmigos || !(estado.abierto || clave);
 }
 $('sumar').onclick = () => {
   const a = { k: nuevoId().slice(0, 8), nombre: '', tipo: 'come', tarde: false };
@@ -170,8 +170,9 @@ $('form').onsubmit = async (e) => {
   b.disabled = true; b.textContent = 'Guardando...';
   recordar();
   try {
-    const r = await pedir({ accion: 'anotar', nombre, viene: va, ...cuenta, tarde: tarde(), equipo: equipo.si && !$('equipo').hidden ? equipo.n : 0, amigos: va ? amigos.map(({ k, nombre, tipo, tarde }) => ({ k, nombre: nombre.trim(), tipo, tarde: tipo === 'toma' && tarde })) : [], aportes: va ? [...elegidos] : [], otro: va ? $('otro').value : '', comentario: $('comentario').value });
+    const r = await pedir({ accion: 'anotar', clave, nombre, viene: va, ...cuenta, tarde: tarde(), equipo: equipo.si && !$('equipo').hidden ? equipo.n : 0, amigos: va ? amigos.map(({ k, nombre, tipo, tarde }) => ({ k, nombre: nombre.trim(), tipo, tarde: tipo === 'toma' && tarde })) : [], aportes: va ? [...elegidos] : [], otro: va ? $('otro').value : '', comentario: $('comentario').value });
     if (r.estado) { estado = r.estado; pintarConteo(); }
+    if (!r.ok && !mio && !clave && estado && !estado.abierto) { mostrarCerrado(); return; }
     if (!r.ok) { pintarAportes(); actualizar(); fallo(r.error); return; }
     mio = r.mio; privado = r.privado || null; mostrarListo();
   } catch (x) { fallo('No hubo respuesta. Revisa tu conexión y toca Confirmar de nuevo; no te anotas dos veces.'); }
@@ -192,12 +193,18 @@ function cajaAdelantos(deben) {
   for (const x of deben) {
     caja.append(el('p', { className: 'debe' }, el('strong', { textContent: x.titulo + ': ' + plata(x.adelanto) })));
     if (x.recibido) { caja.append(el('p', { textContent: 'Ya lo recibimos. Gracias.' })); continue; }
+    const quien = x.transfirio ? null : el('input', { type: 'text', id: 'titular-' + (x.amigo || 'mio'), maxLength: 60, autocomplete: 'off', value: mio.titular || (mio.amigos.find((a) => a.titular) || {}).titular || '' });
+    if (quien) {
+      quien.setAttribute('autocapitalize', 'words');
+      caja.append(el('label', { className: 'titular', htmlFor: quien.id, textContent: '¿A nombre de quién sale la transferencia?' }), quien);
+    } else if (x.titular) caja.append(el('p', { textContent: 'Sale a nombre de ' + x.titular + '.' }));
     const t = el('button', { type: 'button', className: 'boton' + (x.transfirio ? ' b' : ''), textContent: x.transfirio ? 'Marcaste que transferiste. Deshacer' : 'Ya transferí' });
     if (x.amigo) t.setAttribute('aria-label', t.textContent + ': ' + x.titulo);
     const aviso = el('div', { className: 'error', hidden: true }); aviso.setAttribute('role', 'alert');
     t.onclick = async () => {
+      if (quien && quien.value.trim().length < 2) { aviso.textContent = 'Escribe a nombre de quién sale la transferencia.'; aviso.hidden = false; quien.focus(); return; }
       const antes = t.textContent; t.disabled = true; t.textContent = 'Guardando...'; aviso.hidden = true;
-      try { const r = await pedir({ accion: 'transferi', valor: !x.transfirio, amigo: x.amigo }); if (!r.ok) throw r.error; mio = r.mio; privado = r.privado; mostrarListo(); }
+      try { const r = await pedir({ accion: 'transferi', valor: !x.transfirio, amigo: x.amigo, titular: quien ? quien.value.trim() : '' }); if (!r.ok) throw r.error; mio = r.mio; privado = r.privado; mostrarListo(); }
       catch (e) { t.disabled = false; t.textContent = antes; aviso.textContent = 'No se pudo guardar. Prueba de nuevo.'; aviso.hidden = false; }
     };
     caja.append(t, aviso);
@@ -226,6 +233,7 @@ function mostrarListo() {
   const otra = el('button', { type: 'button', className: 'boton b', textContent: 'Cambiar mi respuesta' });
   otra.onclick = () => { mostrarForm(); scrollTo(0, 0); };
   p.push(otra, el('p', { className: 'nota', textContent: 'Abre este mismo enlace en este celular para ver o cambiar tu respuesta.' }));
+  if (!estado.abierto && estado.conClave && !clave) p.push(cajaClave('¿Te dieron una clave para sumar personas?'));
   c.replaceChildren(...p); c.hidden = false; c.focus({ preventScroll: true }); c.scrollIntoView({ block: 'start' });
 }
 function mostrarForm() {
@@ -243,6 +251,32 @@ function mostrarForm() {
   $('listo').hidden = true; $('form').hidden = false;
 }
 
+/* La clave se comprueba en el servidor, aquí y otra vez al guardar. */
+function cajaClave(titulo) {
+  const campo = el('input', { type: 'text', id: 'clave', maxLength: 60, autocomplete: 'off', spellcheck: false }), b = el('button', { type: 'button', className: 'boton', textContent: 'Usar la clave' }), aviso = el('div', { className: 'error', hidden: true });
+  campo.setAttribute('autocapitalize', 'none'); aviso.setAttribute('role', 'alert');
+  const decir = (t) => { aviso.textContent = t; aviso.hidden = !t; };
+  campo.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); b.click(); } };
+  b.onclick = async () => {
+    const v = campo.value.trim(); decir('');
+    if (!v) { decir('Escribe la clave.'); campo.focus(); return; }
+    b.disabled = true; b.textContent = 'Revisando...';
+    try {
+      const r = await pedir({ accion: 'clave', clave: v });
+      if (!r.ok) { decir(r.error); return; }
+      clave = v; estado = r.estado; mio = r.mio || null; privado = r.privado || null;
+      pintarConteo(); $('cerrado').hidden = true; mostrarForm(); scrollTo(0, 0); $('nombre').focus({ preventScroll: true });
+    } catch (x) { decir('No hubo respuesta. Prueba de nuevo.'); }
+    finally { b.disabled = false; b.textContent = 'Usar la clave'; }
+  };
+  return el('div', { className: 'recuadro clave' }, el('label', { className: 'titular', htmlFor: 'clave', textContent: titulo }), campo, b, aviso);
+}
+/* Llegó después del cierre: el texto lo manda el servidor. */
+function mostrarCerrado() {
+  $('form').hidden = true; $('hasta').hidden = true; $('conteo').hidden = true;
+  $('cerrado').replaceChildren(el('p', { className: 'recuadro', textContent: estado.cerrado }), ...(estado.conClave ? [cajaClave('¿Te dieron una clave para anotarte?')] : []));
+  $('cerrado').hidden = false; $('cerrado').focus(); $('cerrado').scrollIntoView({ block: 'center' });
+}
 async function abrir() {
   $('caida').hidden = true; $('cargando').hidden = false;
   try {
@@ -253,7 +287,7 @@ async function abrir() {
     $('hasta').textContent = 'Confirma hasta el ' + estado.hasta; $('hasta').hidden = !estado.hasta;
     pintarConteo();
     $('cargando').hidden = true;
-    if (mio) mostrarListo(); else if (!estado.abierto) $('cerrado').hidden = false; else mostrarForm();
+    if (mio) mostrarListo(); else if (!estado.abierto) mostrarCerrado(); else mostrarForm();
   } catch (e) { $('cargando').hidden = true; $('caida').hidden = false; }
 }
 $('reintentar').onclick = abrir;
