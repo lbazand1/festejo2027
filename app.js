@@ -46,7 +46,8 @@ function pintarConteo() {
   $('conteo').textContent = (!n ? 'Todavía no confirma nadie. Puedes ser de los primeros.' : n === 1 ? 'Ya confirmó 1 persona.' : 'Ya confirmaron ' + n + ' personas.')
     + (!t ? ' En el equipo de logística todavía no hay nadie.' : ' En el equipo de logística ' + (t === 1 ? 'hay 1 persona.' : 'hay ' + t + ' personas.'));
 }
-const COMPRAS = 'carbón, hielo, agua, pan, descartables, bolsas de basura y lo que nadie haya tomado';
+/* El carbón y el hielo se nombran solo mientras nadie del equipo los haya elegido */
+function compras() { return [...['Carbón', 'Hielo'].filter((n) => estado.aportes.some((a) => a.nombre === n && a.quedan > 0)).map((n) => n.toLowerCase()), 'agua', 'pan', 'descartables', 'bolsas de basura'].join(', ') + ' y lo que nadie haya elegido de la lista'; }
 
 /* Formulario */
 const salidas = {};
@@ -104,7 +105,7 @@ function gasta(a) { return a.grupo !== 'Para dar una mano'; }
 function gastaNombre(n) { const a = estado.aportes.find((x) => x.nombre === n); return !a || gasta(a); }
 /* Adultos que están antes del festejo. Quien llega después de las 00:00 ve solo lo que sirve a esa hora. */
 function temprano() { return cuenta.comen + cuenta.comenNo + (tarde() ? 0 : cuenta.toman); }
-function sirve(a) { return temprano() > 0 || (gasta(a) ? a.grupo === 'Para tomar' && !/brindis/i.test(a.nombre) : !/mesas|carne|parlante/i.test(a.nombre)); }
+function sirve(a) { return temprano() > 0 || (gasta(a) ? a.grupo === 'Para tomar' && !/brindis|hielo/i.test(a.nombre) : !/mesas|carne|parlante/i.test(a.nombre)); }
 function visibles() { return estado.aportes.filter((a) => sirve(a) && (!gasta(a) || equipo.si)); }
 /* Este bloque entra y sale de la página, por eso se guarda. */
 const donde = $('donde'), notaCasa = $('casa'), notaLoreto = $('loreto');
@@ -117,7 +118,7 @@ function actualizarEquipo() {
   $('encargo').hidden = !equipo.si;
   $('opCompras').hidden = !antes;
   c.checked = equipo.compras; c.disabled = !libre;
-  $('notaCompras').textContent = libre ? 'El ' + estado.fecha.toLowerCase() + ' a las ' + e.hora + ': ' + COMPRAS + '. Van ' + deCuantos() + '.' : 'Completo por ahora: van ' + deCuantos() + '. Se abren lugares a medida que confirma más gente.';
+  $('notaCompras').textContent = libre ? 'El ' + estado.fecha.toLowerCase() + ' a las ' + e.hora + ': ' + compras() + '. Van ' + deCuantos() + '.' : 'Completo por ahora: van ' + deCuantos() + '. Se abren lugares a medida que confirma más gente.';
   notaCasa.textContent = 'La llevas lista a las ' + estado.hora;
   notaLoreto.textContent = 'La preparas ahí ' + (e.horaEnsalada ? 'a las ' + e.horaEnsalada : 'antes de las ' + estado.hora);
   donde.querySelector('input[value=' + equipo.donde + ']').checked = true;
@@ -253,7 +254,7 @@ function mostrarListo() {
     fila('Van', van.join('; '));
     const con = mio.amigos || [];
     fila(con.length === 1 ? 'Tu amigo' : 'Tus amigos', con.map((a) => a.nombre + ' (' + COME.find((x) => x[0] === a.tipo)[1].toLowerCase() + (a.tarde ? ', después de las 00:00' : '') + ')').join('; '));
-    if (mio.equipo) fila('Compras', (mio.equipo > 1 ? 'Van ' + mio.equipo + ', a' : 'A') + ' las ' + estado.equipo.hora + ': ' + COMPRAS + '.');
+    if (mio.equipo) fila('Compras', (mio.equipo > 1 ? 'Van ' + mio.equipo + ', a' : 'A') + ' las ' + estado.equipo.hora + ': ' + compras() + '.');
     const llevas = mio.aportes.filter(gastaNombre), modo = mio.ayuda === 'casa' ? ' (la llevas lista a las ' + estado.hora + ')' : mio.ayuda ? ' (la preparas en Loreto ' + (estado.equipo.horaEnsalada ? 'a las ' + estado.equipo.horaEnsalada : 'antes de las ' + estado.hora) + ')' : '';
     fila('Te encargas de', [...llevas.map((a) => a + (esEnsalada(a) ? modo : '')), mio.otro].filter(Boolean).join(', '));
     fila('Das una mano', mio.aportes.filter((a) => !gastaNombre(a)).join(', '));
