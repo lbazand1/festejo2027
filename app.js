@@ -119,7 +119,7 @@ function mostrarListo() {
   p.push(el('section', {}, el('h2', { textContent: mio.viene ? 'Listo, ' + nombre + '. Te esperamos.' : 'Gracias por avisar, ' + nombre + '.' })));
   if (mio.viene) {
     const dl = el('dl'), fila = (t, d) => d && dl.append(el('dt', { textContent: t }), el('dd', { textContent: d }));
-    fila('Lugar', privado.lugar || 'Leo lo va a completar. Vuelve a abrir este enlace.');
+    fila('Lugar', privado.lugar || 'Todavía falta completarlo. Vuelve a abrir este enlace más adelante.');
     fila('Cómo llegar', privado.llegar);
     const van = [[mio.comen, 'come y toma', 'comen y toman'], [mio.comenNo, 'come, no toma', 'comen, no toman'], [mio.toman, 'solo toma', 'solo toman'], [mio.ninos, 'niño', 'niños']]
       .filter((x) => x[0]).map((x) => x[0] + ' ' + (x[0] === 1 ? x[1] : x[2]) + (mio.tarde && x[1] === 'solo toma' ? ' (después de las 00:00)' : ''));
@@ -128,9 +128,9 @@ function mostrarListo() {
     p.push(dl);
     if (mio.adelanto) {
       const caja = el('div', { className: 'recuadro' }, el('p', {}, el('strong', { textContent: 'Adelanto: ' + plata(mio.adelanto) })));
-      if (mio.recibido) caja.append(el('p', { textContent: 'Leo ya lo recibió. Gracias.' }));
+      if (mio.recibido) caja.append(el('p', { textContent: 'Ya lo recibimos. Gracias.' }));
       else {
-        caja.append(el('p', { textContent: privado.transferir ? 'Transfiere a: ' + privado.transferir : 'Leo te dice dónde transferir.' }));
+        caja.append(el('p', { textContent: privado.transferir ? 'Transfiere a: ' + privado.transferir : 'Quien organiza te dice dónde transferir.' }));
         if (privado.transferir) {
           const k = el('button', { type: 'button', className: 'boton b', textContent: 'Copiar' });
           k.onclick = async () => { try { await navigator.clipboard.writeText(privado.transferir); k.textContent = 'Copiado'; } catch (e) { k.textContent = 'Mantén presionado el dato para copiarlo'; } };

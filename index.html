@@ -11,7 +11,6 @@
 <meta property="og:title" content="Recibamos juntos el 2027">
 <meta property="og:description" content="Jueves 31 de diciembre, 21:00. Confirma si vienes y elige qué llevas.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://lbazand1.github.io/fiesta2027/">
 <meta property="og:image" content="https://lbazand1.github.io/fiesta2027/vista.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <link rel="icon" href="icono.png"><link rel="apple-touch-icon" href="icono.png">
@@ -28,7 +27,7 @@
 
 <p class="recuadro" id="cargando" role="status">Buscando qué falta llevar...</p>
 <div class="error" id="caida" role="alert" hidden>No pudimos abrir la lista. <button class="boton b" id="reintentar" type="button">Probar de nuevo</button></div>
-<p class="recuadro" id="cerrado" hidden>Las anotaciones ya cerraron. Escríbele a Leo.</p>
+<p class="recuadro" id="cerrado" hidden>Las anotaciones ya cerraron. Escríbele a quien organiza.</p>
 
 <form id="form" novalidate hidden>
   <section>
@@ -65,8 +64,8 @@
     <div class="recuadro" id="plata"></div>
   </div>
   <section>
-    <label class="t" for="comentario">¿Algo que Leo deba saber?</label>
-    <p class="nota">Opcional. Por ejemplo, una alergia. Solo lo lee Leo.</p>
+    <label class="t" for="comentario">¿Algo que debamos saber?</label>
+    <p class="nota">Opcional. Por ejemplo, una alergia. Solo lo lee quien organiza.</p>
     <textarea id="comentario" maxlength="200"></textarea>
   </section>
   <div class="error" id="error" role="alert" hidden></div>
@@ -74,7 +73,7 @@
 </form>
 
 <div class="listo" id="listo" tabindex="-1" hidden></div>
-<footer>Lo que escribes lo ve solo Leo. Los demás invitados no ven quién se anotó.</footer>
+<footer>Lo que escribes lo ve solo quien organiza. Los demás invitados no ven quién se anotó.</footer>
 </main>
 <script src="app.js" defer></script>
 </body>
