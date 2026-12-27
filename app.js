@@ -64,6 +64,8 @@ function pintarCuentas() {
   salidas.equipo = contador('¿Cuántos de ustedes se suman?', '', (d) => { equipo.n += d; });
   $('cuantosEquipo').replaceChildren(salidas.equipo.fila);
 }
+/* Pide transferir temprano, sin bloquear la confirmación. Con la clave de excepción la fecha ya pasó. */
+function pronto() { return 'Si puedes, transfiere al confirmar' + (estado.abierto && estado.hasta ? ' o a más tardar el ' + estado.hasta : '') + ', porque con eso hacemos las compras.'; }
 /* Amigos que no están en el grupo: cada uno con su nombre y su adelanto */
 function adelantoDe(a) { return a.tipo === 'toma' ? estado.adelanto.toma : estado.adelanto.come; }
 function opciones(clase, grupo, lista, valor, elegir) {
@@ -158,7 +160,7 @@ function actualizar() {
   $('notaAportes').textContent = soloToman ? 'Si solo toman, llevar algo es opcional.' : 'Elige hasta ' + estado.max + '. Lo que ya está cubierto aparece apagado.';
   const a = estado.adelanto, deAmigos = amigos.reduce((s, x) => s + adelantoDe(x), 0),
     monto = comen * a.come + cuenta.toman * a.toma + cuenta.ninos * a.nino + deAmigos, p = [];
-  if (monto) p.push(el('p', {}, el('strong', { textContent: 'Adelanto para las compras: ' + plata(monto) }), (deAmigos ? ', con el de ' + (amigos.length === 1 ? 'tu amigo' : 'tus amigos') : '') + '. Al confirmar te decimos dónde transferir. Puedes confirmar ahora y transferir después.'));
+  if (monto) p.push(el('p', {}, el('strong', { textContent: 'Adelanto para las compras: ' + plata(monto) }), (deAmigos ? ', con el de ' + (amigos.length === 1 ? 'tu amigo' : 'tus amigos') : '') + '. ' + pronto() + ' Al confirmar te decimos dónde.'));
   if (cuenta.toman && !a.toma) p.push(el('p', { textContent: 'Quienes solo toman no adelantan.' }));
   if (comen && cuenta.toman + cuenta.comen) p.push(el('p', { textContent: 'Después de la fiesta, la comida se divide entre quienes comieron y las bebidas entre quienes tomaron.' + (monto ? ' El adelanto se descuenta.' : '') }));
   else if (comen) p.push(el('p', { textContent: 'Después de la fiesta, la comida se divide entre quienes comieron.' + (monto ? ' El adelanto se descuenta.' : '') }));
@@ -221,6 +223,7 @@ function cajaAdelantos(deben) {
       k.onclick = async () => { try { await navigator.clipboard.writeText(privado.transferir); k.textContent = 'Copiado'; } catch (e) { k.textContent = 'Mantén presionado el dato para copiarlo'; } };
       caja.append(k);
     }
+    if (deben.some((x) => !x.recibido && !x.transfirio)) caja.append(el('p', { textContent: pronto().replace('transfiere al confirmar', 'transfiere ahora') }));
   }
   for (const x of deben) {
     caja.append(el('p', { className: 'debe' }, el('strong', { textContent: x.titulo + ': ' + plata(x.adelanto) })));
