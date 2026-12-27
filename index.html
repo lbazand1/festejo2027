@@ -14,7 +14,7 @@
 <meta property="og:image" content="https://lbazand1.github.io/fiesta2027/vista.png?v=5">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <link rel="icon" href="icono.png?v=5"><link rel="apple-touch-icon" href="icono.png?v=5">
-<link rel="stylesheet" href="estilos.css?v=5">
+<link rel="stylesheet" href="estilos.css?v=6">
 </head>
 <body>
 <main>
@@ -23,6 +23,7 @@
   <img src="portada.png?v=5" width="1080" height="1024" alt="">
   <p class="cuando"><span id="fecha">Jueves 31 de diciembre</span>, <span id="hora">21:00</span></p>
   <p class="hasta" id="hasta">Confirma hasta el miércoles 30 a las 20:00</p>
+  <p class="conteo" id="conteo" hidden></p>
 </header>
 
 <p class="recuadro" id="cargando" role="status">Buscando qué falta llevar...</p>
@@ -41,10 +42,11 @@
       <label class="op"><input type="radio" name="viene" value="no"><span>No puedo</span></label>
     </div>
   </fieldset>
+  <p class="nota" id="notaNo" hidden>Los amigos que sumaste también dejan de estar anotados.</p>
   <div id="van">
     <section>
       <h2>¿Cuántos van?</h2>
-      <p class="nota">Cuéntate a ti y a quienes van contigo.</p>
+      <p class="nota">Cuéntate a ti y a quienes van contigo. Si invitas a un amigo que no está en el grupo, súmalo más abajo y no lo cuentes aquí.</p>
       <div id="cuentas"></div>
     </section>
     <fieldset id="llegada" hidden>
@@ -54,9 +56,23 @@
         <label class="op"><input type="radio" name="tarde" value="si"><span>Después de las 00:00</span></label>
       </div>
     </fieldset>
+    <section id="invitados">
+      <div id="amigos"></div>
+      <button class="boton b" id="sumar" type="button">Sumar a un amigo que no está en el grupo</button>
+    </section>
+    <fieldset id="equipo" hidden>
+      <legend>¿Te sumas al equipo de logística?</legend>
+      <p class="nota" id="notaEquipo"></p>
+      <div class="dos" id="opcionesEquipo">
+        <label class="op"><input type="radio" name="equipo" value="si"><span>Me sumo</span></label>
+        <label class="op"><input type="radio" name="equipo" value="no" checked><span>Esta vez no</span></label>
+      </div>
+      <div id="cuantosEquipo"></div>
+    </fieldset>
     <section>
       <h2>¿Qué llevas?</h2>
       <p class="nota" id="notaAportes"></p>
+      <p class="nota">El equipo de logística compra el carbón, el hielo, la cerveza, las gaseosas y el agua.</p>
       <div id="aportes"></div>
       <p class="grupo"><label for="otro">Otra cosa</label></p>
       <input type="text" id="otro" maxlength="80" placeholder="Escríbela aquí">
@@ -73,8 +89,8 @@
 </form>
 
 <div class="listo" id="listo" tabindex="-1" hidden></div>
-<footer>Lo que escribes lo ve solo quien organiza. Los demás invitados no ven quién se anotó.</footer>
+<footer>Lo que escribes lo ve solo quien organiza. Los demás invitados ven cuántos son, no quiénes.</footer>
 </main>
-<script src="app.js?v=5" defer></script>
+<script src="app.js?v=6" defer></script>
 </body>
 </html>

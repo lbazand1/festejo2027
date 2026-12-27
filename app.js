@@ -12,6 +12,9 @@ const TIPOS = [
 let estado = null, mio = null, privado = null;
 const cuenta = { comen: 1, comenNo: 0, toman: 0, ninos: 0, sinCarne: 0 };
 let elegidos = new Set();
+const equipo = { si: false, n: 1 };
+let amigos = [];
+const COME = [['come', 'Come y toma'], ['comeNo', 'Come, no toma'], ['toma', 'Solo toma']];
 
 function nuevoId() { return [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''); }
 let id = null;
@@ -36,19 +39,81 @@ async function pedir(datos) {
   } finally { clearTimeout(reloj); }
 }
 
+/* Cuántos van, sin nombres */
+function deCuantos() { const e = estado.equipo; return e.personas + (e.cupo == null ? '' : ' de ' + Math.max(e.cupo, e.personas)); }
+function pintarConteo() {
+  const n = estado.confirmados;
+  $('conteo').hidden = n == null;
+  if (n == null) return;
+  $('conteo').textContent = (!n ? 'Todavía no confirma nadie. Puedes ser de los primeros.' : n === 1 ? 'Ya confirmó 1 persona.' : 'Ya confirmaron ' + n + ' personas.')
+    + ' Equipo de logística: ' + deCuantos() + '.';
+}
+const COMPRAS = 'para ayudar con las compras de carbón, hielo y bebida.';
+
 /* Formulario */
 const salidas = {};
+function contador(titulo, nota, cambiar) {
+  const menos = el('button', { type: 'button', textContent: '\u2212' }), mas = el('button', { type: 'button', textContent: '+' }), n = el('output');
+  menos.setAttribute('aria-label', 'Quitar uno: ' + titulo); mas.setAttribute('aria-label', 'Sumar uno: ' + titulo);
+  n.setAttribute('aria-label', titulo);
+  menos.onclick = () => { cambiar(-1); actualizar(); }; mas.onclick = () => { cambiar(1); actualizar(); };
+  const fila = el('div', { className: 'cuenta' }, el('div', {}, titulo, nota ? el('small', { textContent: nota }) : null), el('div', { className: 'pasos' }, menos, n, mas));
+  return { menos, mas, n, fila };
+}
 function pintarCuentas() {
-  $('cuentas').replaceChildren(...TIPOS.map(([k, titulo, nota]) => {
-    const menos = el('button', { type: 'button', textContent: '\u2212' }), mas = el('button', { type: 'button', textContent: '+' }), n = el('output');
-    menos.setAttribute('aria-label', 'Quitar uno: ' + titulo); mas.setAttribute('aria-label', 'Sumar uno: ' + titulo);
-    n.setAttribute('aria-label', titulo);
-    menos.onclick = () => { cuenta[k]--; actualizar(); }; mas.onclick = () => { cuenta[k]++; actualizar(); };
-    const fila = el('div', { className: 'cuenta' }, el('div', {}, titulo, nota ? el('small', { textContent: nota }) : null), el('div', { className: 'pasos' }, menos, n, mas));
-    salidas[k] = { menos, mas, n, fila };
-    return fila;
+  $('cuentas').replaceChildren(...TIPOS.map(([k, titulo, nota]) => (salidas[k] = contador(titulo, nota, (d) => { cuenta[k] += d; })).fila));
+  salidas.equipo = contador('¿Cuántos de ustedes se suman?', '', (d) => { equipo.n += d; });
+  $('cuantosEquipo').replaceChildren(salidas.equipo.fila);
+}
+/* Amigos que no están en el grupo: cada uno con su nombre y su adelanto */
+function adelantoDe(a) { return a.tipo === 'toma' ? estado.adelanto.toma : estado.adelanto.come; }
+function opciones(clase, grupo, lista, valor, elegir) {
+  return el('div', { className: clase }, ...lista.map(([v, t]) => {
+    const r = el('input', { type: 'radio', name: grupo, checked: v === valor });
+    r.onchange = () => elegir(v);
+    return el('label', { className: 'op' }, r, el('span', { textContent: t }));
   }));
 }
+function pintarAmigos() {
+  $('invitados').hidden = !estado.maxAmigos;
+  $('amigos').replaceChildren(...amigos.map((a) => {
+    const nombre = el('input', { type: 'text', id: 'amigo-' + a.k, maxLength: 60, value: a.nombre, autocomplete: 'off' });
+    nombre.setAttribute('autocapitalize', 'words');
+    nombre.oninput = () => { a.nombre = nombre.value; };
+    const llega = el('div', { hidden: a.tipo !== 'toma' }, opciones('dos', 'llega-' + a.k, [[false, 'A las ' + estado.hora], [true, 'Después de las 00:00']], a.tarde, (v) => { a.tarde = v; }));
+    const paga = el('p', { className: 'nota' });
+    const texto = () => { const m = adelantoDe(a); llega.hidden = a.tipo !== 'toma'; paga.textContent = m ? 'Le toca un adelanto de ' + plata(m) + '.' : 'No le toca adelanto.'; };
+    const quitar = el('button', { type: 'button', className: 'quitar', textContent: 'Quitar a este amigo' });
+    quitar.onclick = () => { amigos = amigos.filter((x) => x !== a); pintarAmigos(); actualizar(); };
+    texto();
+    return el('div', { className: 'recuadro amigo' }, el('label', { className: 'grupo', htmlFor: nombre.id, textContent: 'Nombre y apellido de tu amigo' }), nombre,
+      opciones('tres', 'come-' + a.k, COME, a.tipo, (v) => { a.tipo = v; texto(); actualizar(); }), llega, paga, quitar);
+  }));
+  $('sumar').textContent = amigos.length ? 'Sumar a otro amigo' : 'Sumar a un amigo que no está en el grupo';
+  $('sumar').hidden = amigos.length >= estado.maxAmigos;
+}
+$('sumar').onclick = () => {
+  const a = { k: nuevoId().slice(0, 8), nombre: '', tipo: 'come', tarde: false };
+  amigos.push(a); pintarAmigos(); actualizar(); $('amigo-' + a.k).focus();
+};
+function tarde() { return document.querySelector('input[name=tarde]:checked').value === 'si'; }
+/* Pueden sumarse los adultos que llegan antes de la fiesta. */
+function actualizarEquipo() {
+  const e = estado.equipo, pueden = cuenta.comen + cuenta.comenNo + (tarde() ? 0 : cuenta.toman), lleno = !!e && e.quedan === 0;
+  $('equipo').hidden = !e || !pueden;
+  if (!e) return;
+  const max = Math.min(pueden, 10, e.quedan == null ? 10 : e.quedan), s = salidas.equipo;
+  equipo.n = Math.max(1, Math.min(equipo.n, max));
+  if (lleno) equipo.si = false;
+  $('notaEquipo').textContent = lleno ? 'El equipo está completo por ahora (' + deCuantos() + '). Se abren lugares a medida que confirma más gente: puedes volver a este enlace y sumarte.'
+    : 'Si te sumas, te esperamos el ' + estado.fecha.toLowerCase() + ' a las ' + e.hora + ' ' + COMPRAS + ' Van ' + deCuantos() + '.';
+  $('opcionesEquipo').hidden = lleno;
+  document.querySelector('input[name=equipo][value=' + (equipo.si ? 'si' : 'no') + ']').checked = true;
+  s.fila.hidden = !equipo.si || pueden < 2;
+  s.n.textContent = equipo.n; s.menos.disabled = equipo.n <= 1; s.mas.disabled = equipo.n >= max;
+}
+document.querySelectorAll('input[name=equipo]').forEach((r) => { r.onchange = () => { equipo.si = r.value === 'si'; actualizarEquipo(); }; });
+document.querySelectorAll('input[name=tarde]').forEach((r) => { r.onchange = actualizarEquipo; });
 function actualizar() {
   const comen = cuenta.comen + cuenta.comenNo;
   cuenta.sinCarne = Math.min(cuenta.sinCarne, comen);
@@ -60,10 +125,12 @@ function actualizar() {
   }
   salidas.sinCarne.fila.hidden = !comen;
   $('llegada').hidden = !cuenta.toman;
+  actualizarEquipo();
   const soloToman = cuenta.toman && !comen;
   $('notaAportes').textContent = soloToman ? 'Si solo toman, llevar algo es opcional.' : 'Elige hasta ' + estado.max + '. Lo que ya está cubierto aparece apagado.';
-  const a = estado.adelanto, monto = comen * a.come + cuenta.toman * a.toma + cuenta.ninos * a.nino, p = [];
-  if (monto) p.push(el('p', {}, el('strong', { textContent: 'Adelanto para las compras: ' + plata(monto) }), '. Al confirmar te decimos dónde transferir. Puedes confirmar ahora y transferir después.'));
+  const a = estado.adelanto, deAmigos = amigos.reduce((s, x) => s + adelantoDe(x), 0),
+    monto = comen * a.come + cuenta.toman * a.toma + cuenta.ninos * a.nino + deAmigos, p = [];
+  if (monto) p.push(el('p', {}, el('strong', { textContent: 'Adelanto para las compras: ' + plata(monto) }), (deAmigos ? ', con el de ' + (amigos.length === 1 ? 'tu amigo' : 'tus amigos') : '') + '. Al confirmar te decimos dónde transferir. Puedes confirmar ahora y transferir después.'));
   if (cuenta.toman && !a.toma) p.push(el('p', { textContent: 'Quienes solo toman no adelantan.' }));
   if (comen && cuenta.toman + cuenta.comen) p.push(el('p', { textContent: 'Después de la fiesta, la comida se divide entre quienes comieron y las bebidas entre quienes tomaron.' + (monto ? ' El adelanto se descuenta.' : '') }));
   else if (comen) p.push(el('p', { textContent: 'Después de la fiesta, la comida se divide entre quienes comieron.' + (monto ? ' El adelanto se descuenta.' : '') }));
@@ -91,7 +158,7 @@ function tope() {
   for (const c of $('aportes').querySelectorAll('input')) c.disabled = !c.dataset.libre || (elegidos.size >= estado.max && !c.checked);
 }
 function viene() { return document.querySelector('input[name=viene]:checked').value === 'si'; }
-document.querySelectorAll('input[name=viene]').forEach((r) => { r.onchange = () => { $('van').hidden = !viene(); $('enviar').textContent = viene() ? 'Confirmar' : 'Avisar que no puedo'; }; });
+document.querySelectorAll('input[name=viene]').forEach((r) => { r.onchange = () => { $('van').hidden = !viene(); $('notaNo').hidden = viene() || !amigos.length; $('enviar').textContent = viene() ? 'Confirmar' : 'Avisar que no puedo'; }; });
 
 function fallo(texto) { $('error').textContent = texto; $('error').hidden = !texto; if (texto) $('error').scrollIntoView({ block: 'center' }); }
 
@@ -100,12 +167,14 @@ $('form').onsubmit = async (e) => {
   const nombre = $('nombre').value.trim(), va = viene();
   if (nombre.length < 2) { fallo('Escribe tu nombre.'); $('nombre').focus(); return; }
   if (va && cuenta.comen + cuenta.comenNo + cuenta.toman + cuenta.ninos < 1) { fallo('Indica cuántas personas van.'); return; }
+  const sinNombre = va && amigos.find((a) => a.nombre.trim().length < 2);
+  if (sinNombre) { fallo('Escribe el nombre de tu amigo.'); $('amigo-' + sinNombre.k).focus(); return; }
   const b = $('enviar'), antes = b.textContent;
   b.disabled = true; b.textContent = 'Guardando...';
   recordar();
   try {
-    const r = await pedir({ accion: 'anotar', nombre, viene: va, ...cuenta, tarde: document.querySelector('input[name=tarde]:checked').value === 'si', aportes: va ? [...elegidos] : [], otro: va ? $('otro').value : '', comentario: $('comentario').value });
-    if (r.estado) estado = r.estado;
+    const r = await pedir({ accion: 'anotar', nombre, viene: va, ...cuenta, tarde: tarde(), equipo: equipo.si && !$('equipo').hidden ? equipo.n : 0, amigos: va ? amigos.map(({ k, nombre, tipo, tarde }) => ({ k, nombre: nombre.trim(), tipo, tarde: tipo === 'toma' && tarde })) : [], aportes: va ? [...elegidos] : [], otro: va ? $('otro').value : '', comentario: $('comentario').value });
+    if (r.estado) { estado = r.estado; pintarConteo(); }
     if (!r.ok) { pintarAportes(); actualizar(); fallo(r.error); return; }
     mio = r.mio; privado = r.privado || null; mostrarListo();
   } catch (x) { fallo('No hubo respuesta. Revisa tu conexión y toca Confirmar de nuevo; no te anotas dos veces.'); }
@@ -113,6 +182,31 @@ $('form').onsubmit = async (e) => {
 };
 
 /* Después de confirmar */
+function cajaAdelantos(deben) {
+  const caja = el('div', { className: 'recuadro' });
+  if (deben.some((x) => !x.recibido)) {
+    caja.append(el('p', { textContent: privado.transferir ? 'Transfiere a: ' + privado.transferir : 'Quien organiza te dice dónde transferir.' }));
+    if (privado.transferir) {
+      const k = el('button', { type: 'button', className: 'boton b', textContent: 'Copiar' });
+      k.onclick = async () => { try { await navigator.clipboard.writeText(privado.transferir); k.textContent = 'Copiado'; } catch (e) { k.textContent = 'Mantén presionado el dato para copiarlo'; } };
+      caja.append(k);
+    }
+  }
+  for (const x of deben) {
+    caja.append(el('p', { className: 'debe' }, el('strong', { textContent: x.titulo + ': ' + plata(x.adelanto) })));
+    if (x.recibido) { caja.append(el('p', { textContent: 'Ya lo recibimos. Gracias.' })); continue; }
+    const t = el('button', { type: 'button', className: 'boton' + (x.transfirio ? ' b' : ''), textContent: x.transfirio ? 'Marcaste que transferiste. Deshacer' : 'Ya transferí' });
+    if (x.amigo) t.setAttribute('aria-label', t.textContent + ': ' + x.titulo);
+    const aviso = el('div', { className: 'error', hidden: true }); aviso.setAttribute('role', 'alert');
+    t.onclick = async () => {
+      const antes = t.textContent; t.disabled = true; t.textContent = 'Guardando...'; aviso.hidden = true;
+      try { const r = await pedir({ accion: 'transferi', valor: !x.transfirio, amigo: x.amigo }); if (!r.ok) throw r.error; mio = r.mio; privado = r.privado; mostrarListo(); }
+      catch (e) { t.disabled = false; t.textContent = antes; aviso.textContent = 'No se pudo guardar. Prueba de nuevo.'; aviso.hidden = false; }
+    };
+    caja.append(t, aviso);
+  }
+  return caja;
+}
 function mostrarListo() {
   $('form').hidden = true; $('cerrado').hidden = true;
   const c = $('listo'), nombre = mio.nombre.split(' ')[0], p = [];
@@ -124,29 +218,13 @@ function mostrarListo() {
     const van = [[mio.comen, 'come y toma', 'comen y toman'], [mio.comenNo, 'come, no toma', 'comen, no toman'], [mio.toman, 'solo toma', 'solo toman'], [mio.ninos, 'niño', 'niños']]
       .filter((x) => x[0]).map((x) => x[0] + ' ' + (x[0] === 1 ? x[1] : x[2]) + (mio.tarde && x[1] === 'solo toma' ? ' (después de las 00:00)' : ''));
     fila('Van', van.join('; '));
+    const con = mio.amigos || [];
+    fila(con.length === 1 ? 'Tu amigo' : 'Tus amigos', con.map((a) => a.nombre + ' (' + COME.find((x) => x[0] === a.tipo)[1].toLowerCase() + (a.tarde ? ', después de las 00:00' : '') + ')').join('; '));
+    if (mio.equipo) fila('Equipo de logística', (mio.equipo > 1 ? 'Van ' + mio.equipo + ', a' : 'A') + ' las ' + estado.equipo.hora + ', ' + COMPRAS);
     fila('Llevas', [...mio.aportes, mio.otro].filter(Boolean).join(', '));
     p.push(dl);
-    if (mio.adelanto) {
-      const caja = el('div', { className: 'recuadro' }, el('p', {}, el('strong', { textContent: 'Adelanto: ' + plata(mio.adelanto) })));
-      if (mio.recibido) caja.append(el('p', { textContent: 'Ya lo recibimos. Gracias.' }));
-      else {
-        caja.append(el('p', { textContent: privado.transferir ? 'Transfiere a: ' + privado.transferir : 'Quien organiza te dice dónde transferir.' }));
-        if (privado.transferir) {
-          const k = el('button', { type: 'button', className: 'boton b', textContent: 'Copiar' });
-          k.onclick = async () => { try { await navigator.clipboard.writeText(privado.transferir); k.textContent = 'Copiado'; } catch (e) { k.textContent = 'Mantén presionado el dato para copiarlo'; } };
-          caja.append(k);
-        }
-        const t = el('button', { type: 'button', className: 'boton' + (mio.transfirio ? ' b' : ''), textContent: mio.transfirio ? 'Marcaste que transferiste. Deshacer' : 'Ya transferí' });
-        const aviso = el('div', { className: 'error', hidden: true }); aviso.setAttribute('role', 'alert');
-        t.onclick = async () => {
-          const antes = t.textContent; t.disabled = true; t.textContent = 'Guardando...'; aviso.hidden = true;
-          try { const r = await pedir({ accion: 'transferi', valor: !mio.transfirio }); if (!r.ok) throw r.error; mio = r.mio; privado = r.privado; mostrarListo(); }
-          catch (x) { t.disabled = false; t.textContent = antes; aviso.textContent = 'No se pudo guardar. Prueba de nuevo.'; aviso.hidden = false; }
-        };
-        caja.append(t, aviso);
-      }
-      p.push(caja);
-    }
+    const deben = [{ ...mio, titulo: 'Adelanto' }, ...con.map((a) => ({ ...a, titulo: 'Adelanto de ' + a.nombre, amigo: a.k }))].filter((x) => x.adelanto);
+    if (deben.length) p.push(cajaAdelantos(deben));
   }
   const otra = el('button', { type: 'button', className: 'boton b', textContent: 'Cambiar mi respuesta' });
   otra.onclick = () => { mostrarForm(); scrollTo(0, 0); };
@@ -161,8 +239,10 @@ function mostrarForm() {
     $('van').hidden = !mio.viene; $('enviar').textContent = mio.viene ? 'Guardar cambios' : 'Avisar que no puedo';
     if (mio.viene) for (const k in cuenta) cuenta[k] = mio[k];
     elegidos = new Set(mio.aportes);
+    equipo.si = mio.equipo > 0; equipo.n = mio.equipo || 1;
+    amigos = (mio.amigos || []).map(({ k, nombre, tipo, tarde }) => ({ k, nombre, tipo, tarde })); $('notaNo').hidden = mio.viene || !amigos.length;
   }
-  pintarCuentas(); pintarAportes(); actualizar();
+  pintarCuentas(); pintarAmigos(); pintarAportes(); actualizar();
   $('listo').hidden = true; $('form').hidden = false;
 }
 
@@ -174,6 +254,7 @@ async function abrir() {
     estado = r.estado; mio = r.mio || null; privado = r.privado || null;
     $('fecha').textContent = estado.fecha; $('hora').textContent = estado.hora; $('hora2').textContent = 'A las ' + estado.hora;
     $('hasta').textContent = 'Confirma hasta el ' + estado.hasta; $('hasta').hidden = !estado.hasta;
+    pintarConteo();
     $('cargando').hidden = true;
     if (mio) mostrarListo(); else if (!estado.abierto) $('cerrado').hidden = false; else mostrarForm();
   } catch (e) { $('cargando').hidden = true; $('caida').hidden = false; }
