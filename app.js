@@ -271,10 +271,35 @@ $('ayuda').onsubmit = async (e) => {
 };
 
 /* Después de confirmar */
+function botonPago(items, texto) {
+  const hechos = items.every((x) => x.transfirio), k = items.length > 1 ? 'todo' : items[0].amigo || 'mio', caja = el('div');
+  const quien = hechos ? null : el('input', { type: 'text', id: 'titular-' + k, maxLength: 60, autocomplete: 'off', value: mio.titular || (mio.amigos.find((a) => a.titular) || {}).titular || '' });
+  if (quien) {
+    quien.setAttribute('autocapitalize', 'words');
+    caja.append(el('label', { className: 'titular', htmlFor: quien.id, textContent: '¿A nombre de quién sale la transferencia?' }), quien);
+  } else if (items[0].titular) caja.append(el('p', { textContent: 'Sale a nombre de ' + items[0].titular + '.' }));
+  const b = el('button', { type: 'button', className: 'boton' + (hechos ? ' b' : ''), textContent: texto }), aviso = el('div', { className: 'error', hidden: true });
+  if (items.length < 2 && items[0].amigo) b.setAttribute('aria-label', texto + ': ' + items[0].titulo);
+  aviso.setAttribute('role', 'alert');
+  b.onclick = async () => {
+    if (quien && quien.value.trim().length < 2) { aviso.textContent = 'Escribe a nombre de quién sale la transferencia.'; aviso.hidden = false; quien.focus(); return; }
+    b.disabled = true; b.textContent = 'Guardando...'; aviso.hidden = true;
+    try {
+      for (const x of items) {
+        const r = await pedir({ accion: 'transferi', valor: !hechos, amigo: x.amigo, titular: quien ? quien.value.trim() : '' });
+        if (!r.ok) throw r.error;
+        mio = r.mio; privado = r.privado;
+      }
+      ver(vista, 'atras');
+    } catch (e) { b.disabled = false; b.textContent = texto; aviso.textContent = 'No se pudo guardar. Prueba de nuevo.'; aviso.hidden = false; }
+  };
+  caja.append(b, aviso);
+  return caja;
+}
 function cajaAdelantos(deben) {
-  const caja = el('div', { className: 'recuadro' });
-  const faltan = deben.filter((x) => !x.recibido && !x.transfirio);
-  if (faltan.length > 1) caja.append(el('p', {}, el('strong', { textContent: 'En total: ' + plata(faltan.reduce((t, x) => t + x.adelanto, 0)) }), '. Puedes transferir todo junto o cada parte por separado.'));
+  const caja = el('div', { className: 'recuadro' }), faltan = deben.filter((x) => !x.recibido && !x.transfirio), total = plata(faltan.reduce((t, x) => t + x.adelanto, 0)), varios = faltan.length > 1;
+  const titulo = (x) => el('p', { className: 'debe' }, el('strong', { textContent: x.titulo + ': ' + plata(x.adelanto) }));
+  if (varios) caja.append(el('p', {}, el('strong', { textContent: 'Adelanto en total: ' + total }), ', por ' + faltan.length + ' personas que comen.'));
   if (deben.some((x) => !x.recibido)) {
     caja.append(el('p', { textContent: privado.transferir ? 'Transfiere a: ' + privado.transferir : 'Quien organiza te dice dónde transferir.' }));
     if (privado.transferir) {
@@ -282,27 +307,12 @@ function cajaAdelantos(deben) {
       k.onclick = async () => { try { await navigator.clipboard.writeText(privado.transferir); k.textContent = 'Copiado'; } catch (e) { k.textContent = 'Mantén presionado el dato para copiarlo'; } };
       caja.append(k);
     }
-    if (deben.some((x) => !x.recibido && !x.transfirio)) caja.append(el('p', { textContent: pronto().replace('transfiere al confirmar', 'transfiere ahora') }));
+    if (faltan.length) caja.append(el('p', { textContent: pronto().replace('transfiere al confirmar', 'transfiere ahora') }));
   }
-  for (const x of deben) {
-    caja.append(el('p', { className: 'debe' }, el('strong', { textContent: x.titulo + ': ' + plata(x.adelanto) })));
-    if (x.recibido) { caja.append(el('p', { textContent: 'Ya lo recibimos. Gracias.' })); continue; }
-    const quien = x.transfirio ? null : el('input', { type: 'text', id: 'titular-' + (x.amigo || 'mio'), maxLength: 60, autocomplete: 'off', value: mio.titular || (mio.amigos.find((a) => a.titular) || {}).titular || '' });
-    if (quien) {
-      quien.setAttribute('autocapitalize', 'words');
-      caja.append(el('label', { className: 'titular', htmlFor: quien.id, textContent: '¿A nombre de quién sale la transferencia?' }), quien);
-    } else if (x.titular) caja.append(el('p', { textContent: 'Sale a nombre de ' + x.titular + '.' }));
-    const t = el('button', { type: 'button', className: 'boton' + (x.transfirio ? ' b' : ''), textContent: x.transfirio ? 'Marcaste que transferiste. Deshacer' : 'Ya transferí' });
-    if (x.amigo) t.setAttribute('aria-label', t.textContent + ': ' + x.titulo);
-    const aviso = el('div', { className: 'error', hidden: true }); aviso.setAttribute('role', 'alert');
-    t.onclick = async () => {
-      if (quien && quien.value.trim().length < 2) { aviso.textContent = 'Escribe a nombre de quién sale la transferencia.'; aviso.hidden = false; quien.focus(); return; }
-      const antes = t.textContent; t.disabled = true; t.textContent = 'Guardando...'; aviso.hidden = true;
-      try { const r = await pedir({ accion: 'transferi', valor: !x.transfirio, amigo: x.amigo, titular: quien ? quien.value.trim() : '' }); if (!r.ok) throw r.error; mio = r.mio; privado = r.privado; ver(vista, 'atras'); }
-      catch (e) { t.disabled = false; t.textContent = antes; aviso.textContent = 'No se pudo guardar. Prueba de nuevo.'; aviso.hidden = false; }
-    };
-    caja.append(t, aviso);
-  }
+  // Lo común es transferir por todos juntos; quien prefiera pagar cada parte aparte la abre abajo.
+  if (varios) caja.append(botonPago(faltan, 'Ya transferí los ' + total), el('details', {}, el('summary', { textContent: 'Transferir por separado' }), ...faltan.flatMap((x) => [titulo(x), botonPago([x], 'Ya transferí')])));
+  else faltan.forEach((x) => caja.append(titulo(x), botonPago([x], 'Ya transferí')));
+  for (const x of deben.filter((x) => !faltan.includes(x))) caja.append(titulo(x), x.recibido ? el('p', { textContent: 'Ya lo recibimos. Gracias.' }) : botonPago([x], 'Marcaste que transferiste. Deshacer'));
   return caja;
 }
 function pintarListo() {

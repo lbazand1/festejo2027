@@ -73,6 +73,10 @@ ol.pasos li.fue{border-color:var(--oro)}
 .error{margin-top:20px;padding:12px 14px;border-radius:var(--r);background:#7a2417;color:#ffe9e0;font-weight:700}
 .debe{margin-top:20px}
 .debe+.boton{margin-top:10px}
+details{margin-top:18px}
+summary{padding:6px 0;color:var(--suave);text-decoration:underline;cursor:pointer}
+.debe+div>.titular,.debe+div>.boton{margin-top:10px}
+.debe+div>p+.boton{margin-top:10px}
 .titular{display:block;margin-top:12px}
 .recuadro .titular+input[type=text]{background:var(--noche);margin:8px 0 12px}
 .clave{margin-top:16px}
