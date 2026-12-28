@@ -14,7 +14,7 @@
 <meta property="og:image" content="https://lbazand1.github.io/festejo2027/vista.png?v=5">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <link rel="icon" href="icono.png?v=5"><link rel="apple-touch-icon" href="icono.png?v=5">
-<link rel="stylesheet" href="estilos.css?v=17">
+<link rel="stylesheet" href="estilos.css?v=18">
 </head>
 <body>
 <main>
@@ -39,6 +39,8 @@
 <div class="error" id="caida" role="alert" hidden>No pudimos abrir la lista. <button class="boton b" id="reintentar" type="button">Probar de nuevo</button></div>
 <div id="cerrado" tabindex="-1" hidden></div>
 
+<ol class="pasos" id="pasos" hidden></ol>
+
 <form id="form" novalidate hidden>
   <section>
     <label class="t" for="nombre">Tu nombre y apellido</label>
@@ -51,54 +53,29 @@
       <label class="op"><input type="radio" name="viene" value="no"><span>No puedo</span></label>
     </div>
   </fieldset>
-  <p class="nota" id="notaNo" hidden>Los amigos que sumaste también dejan de estar anotados.</p>
+  <p class="nota" id="notaNo" hidden>Las personas que sumaste también dejan de estar anotadas.</p>
   <div id="van">
-    <section>
-      <h2>¿Cuántos van?</h2>
-      <p class="nota">Cuéntate a ti y a quienes van contigo. Si invitas a un amigo que no está en el grupo, súmalo más abajo y no lo cuentes aquí.</p>
-      <div id="cuentas"></div>
-    </section>
+    <fieldset>
+      <legend>Tú, ¿comes y tomas?</legend>
+      <p class="nota">Si solo tomas, no pones adelanto y puedes llegar después de las 00:00.</p>
+      <div class="tres">
+        <label class="op"><input type="radio" name="yo" value="come" checked><span>Como y tomo</span></label>
+        <label class="op"><input type="radio" name="yo" value="comeNo"><span>Como, no tomo</span></label>
+        <label class="op"><input type="radio" name="yo" value="toma"><span>Solo tomo</span></label>
+      </div>
+    </fieldset>
     <fieldset id="llegada" hidden>
-      <legend>Quienes solo toman, ¿cuándo llegan?</legend>
+      <legend>¿Cuándo llegas?</legend>
       <div class="dos">
         <label class="op"><input type="radio" name="tarde" value="no" checked><span id="hora2">A las 21:00</span></label>
         <label class="op"><input type="radio" name="tarde" value="si"><span>Después de las 00:00</span></label>
       </div>
     </fieldset>
     <section id="invitados">
+      <h2>¿Alguien va contigo?</h2>
+      <p class="nota">Suma a cada persona con su nombre, sea o no del grupo. Si se anota por su cuenta, no la sumes aquí, así no la contamos dos veces.</p>
       <div id="amigos"></div>
-      <button class="boton b" id="sumar" type="button">Sumar a un amigo que no está en el grupo</button>
-    </section>
-    <fieldset id="equipo">
-      <legend>¿Te sumas al equipo de logística?</legend>
-      <p class="nota">El equipo compra o prepara lo que se necesita. No es obligatorio, pero si tienes experiencia en compras, en la parrilla o preparando ensaladas, te agradecemos mucho la ayuda.</p>
-      <p class="nota" id="tickets">Guarda tus tickets: al final, lo que gastaste se descuenta de lo que te toca, o se te devuelve la diferencia.</p>
-      <div class="dos">
-        <label class="op"><input type="radio" name="equipo" value="si"><span>Me sumo</span></label>
-        <label class="op"><input type="radio" name="equipo" value="no" checked><span>Esta vez no</span></label>
-      </div>
-      <div id="encargo" hidden>
-        <p class="grupo">¿De qué te encargas?</p>
-        <p class="nota" id="notaEncargo"></p>
-        <label class="op compras" id="opCompras"><input type="checkbox" id="compras"><span>Ir a las compras<small id="notaCompras"></small></span></label>
-        <div id="cuantosEquipo"></div>
-        <div id="encargos">
-          <div id="donde" hidden>
-            <p class="grupo" id="tituloDonde">¿Dónde haces la ensalada?</p>
-            <div class="lista" role="radiogroup" aria-labelledby="tituloDonde">
-              <label class="op"><input type="radio" name="donde" value="casa" checked><span>En casa<small id="casa"></small></span></label>
-              <label class="op"><input type="radio" name="donde" value="loreto"><span>En Loreto<small id="loreto"></small></span></label>
-            </div>
-          </div>
-        </div>
-        <p class="grupo"><label for="otro">Otra cosa</label></p>
-        <input type="text" id="otro" maxlength="80" placeholder="Escríbela aquí">
-      </div>
-    </fieldset>
-    <section id="ayudas">
-      <h2>¿Das una mano?</h2>
-      <p class="nota" id="notaAportes"></p>
-      <div id="aportes"></div>
+      <button class="boton b" id="sumar" type="button">Sumar a una persona</button>
     </section>
     <div class="recuadro" id="plata"></div>
   </div>
@@ -107,14 +84,54 @@
     <p class="nota">Opcional. Por ejemplo, una alergia. Solo lo lee quien organiza.</p>
     <textarea id="comentario" maxlength="200"></textarea>
   </section>
-  <p class="orden" id="orden">Ordenamos entre todos: antes de irnos, cada uno deja limpio su lugar.</p>
   <div class="error" id="error" role="alert" hidden></div>
   <button class="boton" id="enviar" type="submit">Confirmar</button>
+  <p class="nota" id="notaEnviar">Con esto ya quedas anotado. Después ves en qué puedes ayudar.</p>
+</form>
+
+<form id="ayuda" tabindex="-1" novalidate hidden>
+  <div class="recuadro hecho" id="hecho" role="status"></div>
+  <fieldset id="equipo">
+    <legend>¿Te sumas al equipo de logística?</legend>
+    <p class="nota">El equipo compra o prepara lo que se necesita. No es obligatorio, pero si tienes experiencia en compras, en la parrilla o preparando ensaladas, te agradecemos mucho la ayuda.</p>
+    <p class="nota" id="tickets">Guarda tus tickets: al final, lo que gastaste se descuenta de lo que te toca, o se te devuelve la diferencia.</p>
+    <div class="dos">
+      <label class="op"><input type="radio" name="equipo" value="si"><span>Me sumo</span></label>
+      <label class="op"><input type="radio" name="equipo" value="no" checked><span>Esta vez no</span></label>
+    </div>
+    <div id="encargo" hidden>
+      <p class="grupo">¿De qué te encargas?</p>
+      <p class="nota" id="notaEncargo"></p>
+      <label class="op compras" id="opCompras"><input type="checkbox" id="compras"><span>Ir a las compras<small id="notaCompras"></small></span></label>
+      <div id="cuantosEquipo"></div>
+      <div id="encargos">
+        <div id="donde" hidden>
+          <p class="grupo" id="tituloDonde">¿Dónde haces la ensalada?</p>
+          <div class="lista" role="radiogroup" aria-labelledby="tituloDonde">
+            <label class="op"><input type="radio" name="donde" value="casa" checked><span>En casa<small id="casa"></small></span></label>
+            <label class="op"><input type="radio" name="donde" value="loreto"><span>En Loreto<small id="loreto"></small></span></label>
+          </div>
+        </div>
+      </div>
+      <p class="grupo"><label for="otro">Otra cosa</label></p>
+      <input type="text" id="otro" maxlength="80" placeholder="Escríbela aquí">
+    </div>
+  </fieldset>
+  <section id="ayudas">
+    <h2>¿Das una mano?</h2>
+    <p class="nota" id="notaAportes"></p>
+    <div id="aportes"></div>
+  </section>
+  <p class="orden" id="orden">Ordenamos entre todos: antes de irnos, cada uno deja limpio su lugar.</p>
+  <div class="error" id="error2" role="alert" hidden></div>
+  <button class="boton" id="seguir" type="submit">Guardar y seguir</button>
+  <button class="boton b" id="saltar" type="button">Saltar este paso</button>
+  <button class="quitar" id="volver" type="button">Volver a quiénes van</button>
 </form>
 
 <div class="listo" id="listo" tabindex="-1" hidden></div>
 <footer>Lo que escribes lo ve solo quien organiza. Los demás invitados ven cuántos son, no quiénes.</footer>
 </main>
-<script src="app.js?v=19" defer></script>
+<script src="app.js?v=20" defer></script>
 </body>
 </html>
